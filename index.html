@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <title>Buscador y Unificador de Vouchers RRHH-2026 (v3)</title>
+  <title>Buscador y Unificador de Vouchers RRHH-2026 (v3.1)</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <style>
@@ -39,9 +39,9 @@
   <div class="card">
     <div class="header-flex">
       <h2>Buscador y Unificador Local - Vouchers 2026</h2>
-      <span class="badge-version">v3.0 Fusión en 1 Hoja</span>
+      <span class="badge-version">v3.1 Ajuste Exacto</span>
     </div>
-    <p>Busca por Nombre o NIT, filtra por meses y une las hojas de continuación en una sola página por voucher.</p>
+    <p>Busca por Nombre o NIT, filtra por meses y une las hojas de continuación en una sola página sin cortar cifras.</p>
     
     <label class="titulo-campo">1. Selecciona la carpeta "14-12-2026-VOUCHER":</label>
     <input type="file" id="carpetaInput" webkitdirectory directory multiple>
@@ -83,7 +83,7 @@
     <div class="opciones">
       <label style="margin:0; font-weight: normal; cursor: pointer; display: block;">
         <input type="radio" name="modoUnion" value="fusionar_en_una" checked> 
-        <strong>Compactar en 1 sola página por voucher</strong> (pega los totales de la hoja 2 abajo de los bonos)
+        <strong>Compactar en 1 sola página por voucher</strong> (detecta automáticamente todo el bloque de totales y lo une abajo)
       </label>
       <label style="margin:8px 0 0 0; font-weight: normal; cursor: pointer; display: block;">
         <input type="radio" name="modoUnion" value="solo_paginas"> 
@@ -130,6 +130,38 @@
         return mesesSeleccionados.includes(mesDetectado);
       }
       return mesesSeleccionados.length === 12;
+    }
+
+    // Mide las coordenadas Y exactas donde empieza y termina el contenido útil de una página
+    function medirLimitesVerticales(items, pageHeight, ignorarEncabezado) {
+      let maxY = 0;
+      let minY = pageHeight;
+      let encontroAlgo = false;
+
+      for (const item of items) {
+        const txt = normalizarTexto(item.str);
+        if (!txt) continue;
+        
+        // Si es la página 2, ignoramos las 2 líneas del encabezado repetido ("gobierno de la republica", "institucion :")
+        if (ignorarEncabezado && (txt.includes("gobierno de la republica") || txt.includes("institucion :"))) {
+          continue;
+        }
+
+        const y = item.transform[5]; // Coordenada Y en puntos PDF (0 es abajo)
+        const altoTexto = item.height || 12;
+        if (y + altoTexto > maxY) maxY = y + altoTexto;
+        if (y < minY) minY = y;
+        encontroAlgo = true;
+      }
+
+      if (!encontroAlgo) {
+        return { top: pageHeight * 0.92, bottom: pageHeight * 0.65 };
+      }
+
+      return {
+        top: Math.min(pageHeight, maxY + 14),   // 14 puntos de margen arriba para no cortar números
+        bottom: Math.max(0, minY - 14)          // 14 puntos de margen abajo para no cortar la última línea
+      };
     }
 
     async function iniciarBusqueda() {
@@ -190,38 +222,57 @@
           const arrayBuffer = await archivos[i].arrayBuffer();
           const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
           
-          let textosPaginas = [];
+          let datosPaginas = [];
           for (let p = 1; p <= pdf.numPages; p++) {
             const page = await pdf.getPage(p);
+            const viewport = page.getViewport({ scale: 1.0 });
             const textContent = await page.getTextContent();
             const textoCrudo = textContent.items.map(item => item.str).join(' ');
             totalCaracteres += textoCrudo.trim().length;
-            textosPaginas.push(textoCrudo);
+            datosPaginas.push({
+              texto: textoCrudo,
+              items: textContent.items,
+              height: viewport.height
+            });
           }
 
-          // Agrupa cada coincidencia como { principal: numPag, continuaciones: [numPag2, ...] }
           let gruposVoucher = [];
 
-          for (let idx = 0; idx < textosPaginas.length; idx++) {
-            const textoActual = textosPaginas[idx];
+          for (let idx = 0; idx < datosPaginas.length; idx++) {
+            const textoActual = datosPaginas[idx].texto;
             const coincideNombre = !terminoNombre || normalizarTexto(textoActual).includes(terminoNombre);
             const coincideNit = !terminoNit || normalizarNit(textoActual).includes(terminoNit);
 
             if (coincideNombre && coincideNit) {
+              const limitesMain = medirLimitesVerticales(datosPaginas[idx].items, datosPaginas[idx].height, false);
               let continuaciones = [];
               let siguienteIdx = idx + 1;
-              while (siguienteIdx < textosPaginas.length) {
-                const textoSigNorm = normalizarTexto(textosPaginas[siguienteIdx]);
+
+              while (siguienteIdx < datosPaginas.length) {
+                const textoSigNorm = normalizarTexto(datosPaginas[siguienteIdx].texto);
                 const esOtroEmpleado = textoSigNorm.includes("empleado") && textoSigNorm.includes("partida");
                 
                 if (!esOtroEmpleado && textoSigNorm.length > 0) {
-                  continuaciones.push(siguienteIdx + 1);
+                  const limitesCont = medirLimitesVerticales(
+                    datosPaginas[siguienteIdx].items, 
+                    datosPaginas[siguienteIdx].height, 
+                    true // Ignora encabezado institucional para medir solo desde el primer dato real
+                  );
+                  continuaciones.push({
+                    numPag: siguienteIdx + 1,
+                    limites: limitesCont
+                  });
                   siguienteIdx++;
                 } else {
                   break;
                 }
               }
-              gruposVoucher.push({ principal: idx + 1, continuaciones: continuaciones });
+
+              gruposVoucher.push({
+                principal: idx + 1,
+                limitesMain: limitesMain,
+                continuaciones: continuaciones
+              });
             }
           }
 
@@ -229,7 +280,7 @@
             coincidenciasGlobales.push({ archivo: archivos[i], grupos: gruposVoucher });
             const listaPags = gruposVoucher.map(g => 
               g.continuaciones.length > 0 
-                ? `${g.principal} (+ continuación pág. ${g.continuaciones.join(', ')})` 
+                ? `${g.principal} (+ continuación pág. ${g.continuaciones.map(c => c.numPag).join(', ')})` 
                 : `${g.principal}`
             ).join(' | ');
 
@@ -277,46 +328,63 @@
 
           for (const grupo of item.grupos) {
             if (modo === 'solo_paginas' || grupo.continuaciones.length === 0) {
-              // Copia las páginas sin fusionar
-              const todasPags = [grupo.principal, ...grupo.continuaciones].map(n => n - 1);
+              const todasPags = [grupo.principal, ...grupo.continuaciones.map(c => c.numPag)].map(n => n - 1);
               const paginasCopiadas = await pdfFinal.copyPages(pdfOrigen, todasPags);
               paginasCopiadas.forEach(pag => pdfFinal.addPage(pag));
             } else {
-              // MODO COMPACTAR EN 1 SOLA PÁGINA:
-              // Toma la página principal y dibuja abajo el bloque de totales de la página siguiente
+              // MODO COMPACTAR EN 1 SOLA PÁGINA CON MEDICIÓN DINÁMICA
               const pagPrincipalOrig = pdfOrigen.getPage(grupo.principal - 1);
               const { width, height } = pagPrincipalOrig.getSize();
               
-              const nuevaPagina = pdfFinal.addPage([width, height]);
-              const embPrincipal = await pdfFinal.embedPage(pagPrincipalOrig);
-              
-              // Escala ligeramente la hoja principal al 88% arriba para dejar espacio limpio abajo
-              const escalaMain = 0.88;
-              const yMain = height * (1 - escalaMain);
-              nuevaPagina.drawPage(embPrincipal, {
-                x: (width * (1 - escalaMain)) / 2,
-                y: yMain,
-                width: width * escalaMain,
-                height: height * escalaMain,
-              });
+              // Calculamos el alto real usado en página 1 + páginas de continuación
+              const altoMain = grupo.limitesMain.top - grupo.limitesMain.bottom;
+              let altoTotalCont = 0;
+              for (const cont of grupo.continuaciones) {
+                altoTotalCont += (cont.limites.top - cont.limites.bottom);
+              }
 
-              // Recorta la franja donde vienen el encabezado repetido y los totales (Devengado, Total, Líquido)
-              // En coordenadas PDF, y=0 es abajo y y=height es arriba
-              const pagContOrig = pdfOrigen.getPage(grupo.continuaciones[0] - 1);
-              const embCont = await pdfFinal.embedPage(pagContOrig, {
+              const altoCombinado = altoMain + altoTotalCont + 20;
+              const espacioDisponible = height - 30; // Deja 15pt de margen arriba y abajo
+              const escala = Math.min(1.0, espacioDisponible / altoCombinado);
+
+              const nuevaPagina = pdfFinal.addPage([width, height]);
+              const xCentrado = (width * (1 - escala)) / 2;
+              let cursorY = height - 15; // Empezamos arriba con 15pt de margen
+
+              // 1. Dibujar el bloque útil de la página 1
+              const embPrincipal = await pdfFinal.embedPage(pagPrincipalOrig, {
                 left: 0,
                 right: width,
-                bottom: height * 0.72, // Desde 72% hacia arriba (captura los totales sin el espacio blanco inferior)
-                top: height * 0.90     // Omite el encabezado institucional repetido
+                bottom: grupo.limitesMain.bottom,
+                top: grupo.limitesMain.top
+              });
+              const dimsMain = embPrincipal.scale(escala);
+              cursorY -= dimsMain.height;
+              nuevaPagina.drawPage(embPrincipal, {
+                x: xCentrado,
+                y: cursorY,
+                width: dimsMain.width,
+                height: dimsMain.height
               });
 
-              const dimsRecorte = embCont.scale(escalaMain);
-              nuevaPagina.drawPage(embCont, {
-                x: (width * (1 - escalaMain)) / 2,
-                y: yMain - dimsRecorte.height + 15, // Lo coloca justo debajo del último bono
-                width: dimsRecorte.width,
-                height: dimsRecorte.height,
-              });
+              // 2. Dibujar justo debajo el bloque exacto de cada página de continuación
+              for (const cont of grupo.continuaciones) {
+                const pagContOrig = pdfOrigen.getPage(cont.numPag - 1);
+                const embCont = await pdfFinal.embedPage(pagContOrig, {
+                  left: 0,
+                  right: width,
+                  bottom: cont.limites.bottom,
+                  top: cont.limites.top
+                });
+                const dimsCont = embCont.scale(escala);
+                cursorY -= (dimsCont.height + 4);
+                nuevaPagina.drawPage(embCont, {
+                  x: xCentrado,
+                  y: cursorY,
+                  width: dimsCont.width,
+                  height: dimsCont.height
+                });
+              }
             }
           }
         }
@@ -334,7 +402,7 @@
         document.body.removeChild(enlace);
         URL.revokeObjectURL(url);
 
-        estado.textContent = `🎉 ¡Listo! Se descargó VOUCHERS_${nombreLimpio}_2026.pdf compactado en una hoja por voucher.`;
+        estado.textContent = `🎉 ¡Listo! Se descargó VOUCHERS_${nombreLimpio}_2026.pdf completo en una sola hoja por voucher.`;
       } catch (err) {
         console.error(err);
         estado.textContent = `❌ Error al unificar los PDF: ${err.message}`;
