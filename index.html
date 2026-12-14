@@ -2,11 +2,11 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <title>Buscador, Unificador e Impresión - Vouchers RRHH-2026 (v3.2)</title>
+  <title>Buscador, Ficha y Unificador - Vouchers RRHH-2026 (v4.0)</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <style>
-    body { font-family: 'Segoe UI', sans-serif; max-width: 850px; margin: 30px auto; padding: 0 20px; background: #f0f2f5; color: #1c1e21; }
+    body { font-family: 'Segoe UI', sans-serif; max-width: 900px; margin: 30px auto; padding: 0 20px; background: #f0f2f5; color: #1c1e21; }
     .card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
     .header-flex { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
     h2 { margin: 0; color: #0b57d0; }
@@ -25,25 +25,47 @@
     .mes-item:hover { border-color: #0b57d0; }
 
     .opciones { margin-top: 15px; background: #f8f9fa; padding: 12px 14px; border-radius: 6px; border: 1px solid #e0e0e0; }
-    .botones { display: flex; gap: 12px; margin-top: 18px; flex-wrap: wrap; }
-    button.btn-principal { background: #0b57d0; color: white; border: none; padding: 12px 22px; border-radius: 6px; cursor: pointer; font-size: 15px; font-weight: 600; }
+    .botones { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+    button.btn-principal { background: #0b57d0; color: white; border: none; padding: 12px 20px; border-radius: 6px; cursor: pointer; font-size: 15px; font-weight: 600; }
     button.btn-principal:hover { background: #0842a0; }
-    button.btn-descargar { background: #137333; color: white; border: none; padding: 12px 22px; border-radius: 6px; cursor: pointer; font-size: 15px; font-weight: 600; display: none; }
+    button.btn-descargar { background: #137333; color: white; border: none; padding: 12px 20px; border-radius: 6px; cursor: pointer; font-size: 15px; font-weight: 600; display: none; }
     button.btn-descargar:hover { background: #0d5224; }
-    button.btn-imprimir { background: #3c4043; color: white; border: none; padding: 12px 22px; border-radius: 6px; cursor: pointer; font-size: 15px; font-weight: 600; display: none; }
+    button.btn-imprimir { background: #3c4043; color: white; border: none; padding: 12px 20px; border-radius: 6px; cursor: pointer; font-size: 15px; font-weight: 600; display: none; }
     button.btn-imprimir:hover { background: #202124; }
-    .resultado { background: #eef6ff; border-left: 5px solid #0b57d0; padding: 12px 15px; margin-top: 10px; border-radius: 4px; }
+    button.btn-vista { background: #673ab7; color: white; border: none; padding: 12px 20px; border-radius: 6px; cursor: pointer; font-size: 15px; font-weight: 600; display: none; }
+    button.btn-vista:hover { background: #512da8; }
+
+    /* Ventana / Ficha de Datos del Empleado */
+    .ficha-empleado { display: none; margin-top: 20px; background: linear-gradient(135deg, #f8fbff 0%, #eef5ff 100%); border: 1px solid #b6d4fe; border-radius: 10px; padding: 18px 20px; box-shadow: 0 2px 6px rgba(11, 87, 208, 0.08); }
+    .ficha-titulo { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #cfe2ff; padding-bottom: 10px; margin-bottom: 14px; }
+    .ficha-titulo h3 { margin: 0; color: #0842a0; font-size: 17px; }
+    .ficha-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .dato-box { background: white; padding: 10px 12px; border-radius: 6px; border: 1px solid #dce8fc; }
+    .dato-label { font-size: 11px; text-transform: uppercase; color: #5f6368; font-weight: 700; letter-spacing: 0.4px; }
+    .dato-valor { font-size: 14px; color: #1c1e21; font-weight: 600; margin-top: 3px; word-break: break-word; }
+    .dato-liquido { color: #137333; font-size: 16px; }
+
+    .resultado { background: #f8f9fa; border-left: 5px solid #0b57d0; padding: 10px 15px; margin-top: 8px; border-radius: 4px; font-size: 14px; }
     .alerta { background: #fff3cd; border-left: 5px solid #ffc107; padding: 12px; margin-top: 15px; border-radius: 4px; }
     #estado { margin-top: 18px; font-weight: bold; color: #444; }
+
+    /* Modal para Vista Previa del PDF */
+    .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.65); z-index: 1000; justify-content: center; align-items: center; }
+    .modal-contenido { background: white; width: 92%; max-width: 960px; height: 88vh; border-radius: 10px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+    .modal-header { background: #0b57d0; color: white; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; }
+    .modal-header h3 { margin: 0; font-size: 16px; }
+    .btn-cerrar-modal { background: rgba(255,255,255,0.2); color: white; border: none; padding: 6px 14px; border-radius: 5px; cursor: pointer; font-weight: bold; }
+    .btn-cerrar-modal:hover { background: rgba(255,255,255,0.35); }
+    #visorPdfModal { width: 100%; height: 100%; border: none; }
   </style>
 </head>
 <body>
   <div class="card">
     <div class="header-flex">
       <h2>Buscador y Unificador Local - Vouchers 2026</h2>
-      <span class="badge-version">v3.2 Descarga e Impresión</span>
+      <span class="badge-version">v4.0 Ficha de Datos + Visor</span>
     </div>
-    <p>Busca por Nombre o NIT, filtra por meses, descarga o imprime directamente en una sola hoja por voucher.</p>
+    <p>Visualiza la ficha de datos del empleado, filtra por meses, previsualiza, descarga o imprime sus vouchers.</p>
     
     <label class="titulo-campo">1. Selecciona la carpeta "14-12-2026-VOUCHER":</label>
     <input type="file" id="carpetaInput" webkitdirectory directory multiple>
@@ -85,7 +107,7 @@
     <div class="opciones">
       <label style="margin:0; font-weight: normal; cursor: pointer; display: block;">
         <input type="radio" name="modoUnion" value="fusionar_en_una" checked> 
-        <strong>Compactar en 1 sola página por voucher</strong> (detecta automáticamente todo el bloque de totales y lo une abajo)
+        <strong>Compactar en 1 sola página por voucher</strong> (une automáticamente la hoja 2 de totales abajo)
       </label>
       <label style="margin:8px 0 0 0; font-weight: normal; cursor: pointer; display: block;">
         <input type="radio" name="modoUnion" value="solo_paginas"> 
@@ -99,15 +121,61 @@
 
     <div class="botones">
       <button class="btn-principal" onclick="iniciarBusqueda()">🔍 Buscar en los Vouchers</button>
-      <button id="btnDescargar" class="btn-descargar" onclick="descargarUnificado()">📥 Descargar PDF Unificado</button>
-      <button id="btnImprimir" class="btn-imprimir" onclick="imprimirUnificado()">🖨️ Imprimir PDF Unificado</button>
+      <button id="btnVistaPrevia" class="btn-vista" onclick="abrirVistaPrevia()">👁️ Ver PDF en Pantalla</button>
+      <button id="btnDescargar" class="btn-descargar" onclick="descargarUnificado()">📥 Descargar PDF</button>
+      <button id="btnImprimir" class="btn-imprimir" onclick="imprimirUnificado()">🖨️ Imprimir</button>
     </div>
 
     <div id="estado"></div>
+
+    <!-- VENTANA / FICHA DE DATOS DE LA PERSONA BUSCADA -->
+    <div id="fichaEmpleado" class="ficha-empleado">
+      <div class="ficha-titulo">
+        <h3>👤 Datos de la Persona Encontrada</h3>
+        <span id="fichaMesRef" style="font-size: 12px; color: #0842a0; font-weight: 600;"></span>
+      </div>
+      <div class="ficha-grid">
+        <div class="dato-box">
+          <div class="dato-label">Nombre del Empleado</div>
+          <div class="dato-valor" id="datoNombre">-</div>
+        </div>
+        <div class="dato-box">
+          <div class="dato-label">Código Empleado / NIT</div>
+          <div class="dato-valor" id="datoCodigoNit">-</div>
+        </div>
+        <div class="dato-box">
+          <div class="dato-label">Puesto y Especialidad</div>
+          <div class="dato-valor" id="datoPuesto">-</div>
+        </div>
+        <div class="dato-box">
+          <div class="dato-label">Partida Presupuestaria</div>
+          <div class="dato-valor" id="datoPartida">-</div>
+        </div>
+        <div class="dato-box">
+          <div class="dato-label">Sección / Cuenta Bancaria</div>
+          <div class="dato-valor" id="datoSeccionCuenta">-</div>
+        </div>
+        <div class="dato-box">
+          <div class="dato-label">Último Líquido Registrado</div>
+          <div class="dato-valor dato-liquido" id="datoLiquido">-</div>
+        </div>
+      </div>
+    </div>
+
     <div id="resultados"></div>
   </div>
 
-  <!-- Marco invisible para lanzar la impresión directa del PDF -->
+  <!-- Ventana Modal para Vista Previa del PDF -->
+  <div id="modalVistaPrevia" class="modal-overlay" onclick="if(event.target===this) cerrarVistaPrevia()">
+    <div class="modal-contenido">
+      <div class="modal-header">
+        <h3 id="tituloModalPdf">Vista Previa del Documento Unificado</h3>
+        <button class="btn-cerrar-modal" onclick="cerrarVistaPrevia()">✖ Cerrar</button>
+      </div>
+      <iframe id="visorPdfModal"></iframe>
+    </div>
+  </div>
+
   <iframe id="frameImpresion" style="display:none;"></iframe>
 
   <script>
@@ -137,6 +205,50 @@
         return mesesSeleccionados.includes(mesDetectado);
       }
       return mesesSeleccionados.length === 12;
+    }
+
+    // Extrae los datos estructurados del texto del voucher MSPAS
+    function extraerFichaDatos(textoCompleto, nombreArchivo) {
+      const limpio = textoCompleto.replace(/\s+/g, ' ');
+
+      const matchEmpleado = limpio.match(/EMPLEADO\s*:\s*(\d+)\s+([A-ZÁÉÍÓÚÑ\s]+?)(?=\s+NIT\s*:|\s+PARTIDA\s*:)/i);
+      const matchNit = limpio.match(/NIT\s*:\s*([0-9A-Za-z-]+)/i);
+      const matchPartida = limpio.match(/PARTIDA\s*:\s*([0-9-]+)/i);
+      const matchPuesto = limpio.match(/PUESTO OFICIAL\s*:\s*\d+\s+([A-ZÁÉÍÓÚÑ0-9\s]+?)(?=\s+C[ÓO]D\.|\s+138|\s+ESPECIALIDAD)/i);
+      const matchEsp = limpio.match(/ESPECIALIDAD\s*:\s*([A-ZÁÉÍÓÚÑ0-9\s]+?)(?=\s+SECCION\s*:)/i);
+      const matchSeccion = limpio.match(/SECCION\s*:\s*\d+\s+([A-ZÁÉÍÓÚÑ0-9\s]+?)(?=\s+CUENTA\/BANCO\s*:)/i);
+      const matchCuenta = limpio.match(/CUENTA\/BANCO\s*:\s*(\d+)/i);
+      const matchLiquido = limpio.match(/Liquido\s*:\s*([\d,]+\.\d{2})/i);
+      const matchTotal = limpio.match(/Total\s*:\s*([\d,]+\.\d{2})\s+([\d,]+\.\d{2})/i);
+
+      return {
+        archivo: nombreArchivo,
+        codigo: matchEmpleado ? matchEmpleado[1].trim() : 'No detectado',
+        nombre: matchEmpleado ? matchEmpleado[2].trim() : 'No detectado',
+        nit: matchNit ? matchNit[1].trim() : 'No detectado',
+        partida: matchPartida ? matchPartida[1].trim() : 'No detectado',
+        puesto: matchPuesto ? matchPuesto[1].trim() : '',
+        especialidad: matchEsp ? matchEsp[1].trim() : '',
+        seccion: matchSeccion ? matchSeccion[1].trim() : 'No detectado',
+        cuenta: matchCuenta ? matchCuenta[1].trim() : 'No detectado',
+        liquido: matchLiquido ? `Q ${matchLiquido[1]}` : 'Ver en documento',
+        totales: matchTotal ? `(Ingresos: Q ${matchTotal[1]} | Desc: Q ${matchTotal[2]})` : ''
+      };
+    }
+
+    function mostrarFichaEnPantalla(datos) {
+      if (!datos) return;
+      document.getElementById('fichaMesRef').textContent = `Referencia: ${datos.archivo}`;
+      document.getElementById('datoNombre').textContent = datos.nombre;
+      document.getElementById('datoCodigoNit').textContent = `Cód: ${datos.codigo}  |  NIT: ${datos.nit}`;
+      
+      const textoPuesto = [datos.puesto, datos.especialidad].filter(Boolean).join(' — ');
+      document.getElementById('datoPuesto').textContent = textoPuesto || 'No detectado';
+      document.getElementById('datoPartida').textContent = datos.partida;
+      document.getElementById('datoSeccionCuenta').textContent = `${datos.seccion} (Cta: ${datos.cuenta})`;
+      document.getElementById('datoLiquido').textContent = `${datos.liquido} ${datos.totales}`;
+      
+      document.getElementById('fichaEmpleado').style.display = 'block';
     }
 
     function medirLimitesVerticales(items, pageHeight, ignorarEncabezado) {
@@ -187,10 +299,14 @@
       const resultadosDiv = document.getElementById('resultados');
       const btnDescargar = document.getElementById('btnDescargar');
       const btnImprimir = document.getElementById('btnImprimir');
+      const btnVista = document.getElementById('btnVistaPrevia');
+      const fichaDiv = document.getElementById('fichaEmpleado');
 
       resultadosDiv.innerHTML = '';
       btnDescargar.style.display = 'none';
       btnImprimir.style.display = 'none';
+      btnVista.style.display = 'none';
+      fichaDiv.style.display = 'none';
       coincidenciasGlobales = [];
 
       if (!todosLosPdf.length) {
@@ -222,6 +338,7 @@
       }
 
       let totalCaracteres = 0;
+      let ultimaFichaDetectada = null;
 
       for (let i = 0; i < archivos.length; i++) {
         estado.textContent = `Revisando (${i + 1}/${archivos.length}): ${archivos[i].name}...`;
@@ -253,6 +370,7 @@
             if (coincideNombre && coincideNit) {
               const limitesMain = medirLimitesVerticales(datosPaginas[idx].items, datosPaginas[idx].height, false);
               let continuaciones = [];
+              let textoAcumuladoEmpleado = textoActual;
               let siguienteIdx = idx + 1;
 
               while (siguienteIdx < datosPaginas.length) {
@@ -269,11 +387,15 @@
                     numPag: siguienteIdx + 1,
                     limites: limitesCont
                   });
+                  textoAcumuladoEmpleado += " " + datosPaginas[siguienteIdx].texto;
                   siguienteIdx++;
                 } else {
                   break;
                 }
               }
+
+              // Extrae los datos del empleado para mostrarlos en la ventana de información
+              ultimaFichaDetectada = extraerFichaDatos(textoAcumuladoEmpleado, archivos[i].name);
 
               gruposVoucher.push({
                 principal: idx + 1,
@@ -293,7 +415,7 @@
 
             const div = document.createElement('div');
             div.className = 'resultado';
-            div.innerHTML = `<strong>📄 ${archivos[i].name}</strong><br>Páginas detectadas: <strong>${listaPags}</strong>`;
+            div.innerHTML = `<strong>📄 ${archivos[i].name}</strong> — Páginas detectadas: <strong>${listaPags}</strong>`;
             resultadosDiv.appendChild(div);
           }
         } catch (err) {
@@ -305,6 +427,8 @@
       estado.textContent = `✅ Búsqueda terminada (${criterioTexto}): encontrado en ${coincidenciasGlobales.length} de ${archivos.length} archivos filtrados.`;
 
       if (coincidenciasGlobales.length > 0) {
+        mostrarFichaEnPantalla(ultimaFichaDetectada);
+        btnVista.style.display = 'inline-block';
         btnDescargar.style.display = 'inline-block';
         btnImprimir.style.display = 'inline-block';
       } else if (totalCaracteres === 0) {
@@ -312,7 +436,6 @@
       }
     }
 
-    // Construye el Blob del PDF unificado para reutilizarlo tanto al descargar como al imprimir
     async function construirBlobPdfUnificado() {
       const modo = document.querySelector('input[name="modoUnion"]:checked').value;
       const { PDFDocument } = PDFLib;
@@ -392,6 +515,31 @@
       return new Blob([pdfBytes], { type: 'application/pdf' });
     }
 
+    async function abrirVistaPrevia() {
+      const estado = document.getElementById('estado');
+      if (!coincidenciasGlobales.length) return;
+
+      try {
+        estado.textContent = '⏳ Generando vista previa en pantalla...';
+        const blob = await construirBlobPdfUnificado();
+        if (urlBlobAnterior) URL.revokeObjectURL(urlBlobAnterior);
+        urlBlobAnterior = URL.createObjectURL(blob);
+
+        document.getElementById('tituloModalPdf').textContent = `Vista Previa: VOUCHERS_${etiquetaArchivoGlobal}_2026.pdf`;
+        document.getElementById('visorPdfModal').src = urlBlobAnterior;
+        document.getElementById('modalVistaPrevia').style.display = 'flex';
+        estado.textContent = '👁️ Mostrando vista previa del documento unificado.';
+      } catch (err) {
+        console.error(err);
+        estado.textContent = `❌ Error al abrir vista previa: ${err.message}`;
+      }
+    }
+
+    function cerrarVistaPrevia() {
+      document.getElementById('modalVistaPrevia').style.display = 'none';
+      document.getElementById('visorPdfModal').src = '';
+    }
+
     async function descargarUnificado() {
       const estado = document.getElementById('estado');
       if (!coincidenciasGlobales.length) return;
@@ -438,7 +586,6 @@
               frame.contentWindow.print();
               estado.textContent = '🖨️ Ventana de impresión abierta.';
             } catch (e) {
-              // Respaldo si el navegador bloquea la impresión desde iframe
               window.open(urlBlobAnterior, '_blank');
               estado.textContent = '📄 PDF abierto en una nueva pestaña; presiona Ctrl + P para imprimir.';
             }
