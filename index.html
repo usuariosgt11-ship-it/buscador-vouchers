@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <title>Buscador y Unificador de Vouchers RRHH-2026 (v3.1)</title>
+  <title>Buscador, Unificador e Impresión - Vouchers RRHH-2026 (v3.2)</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <style>
@@ -30,6 +30,8 @@
     button.btn-principal:hover { background: #0842a0; }
     button.btn-descargar { background: #137333; color: white; border: none; padding: 12px 22px; border-radius: 6px; cursor: pointer; font-size: 15px; font-weight: 600; display: none; }
     button.btn-descargar:hover { background: #0d5224; }
+    button.btn-imprimir { background: #3c4043; color: white; border: none; padding: 12px 22px; border-radius: 6px; cursor: pointer; font-size: 15px; font-weight: 600; display: none; }
+    button.btn-imprimir:hover { background: #202124; }
     .resultado { background: #eef6ff; border-left: 5px solid #0b57d0; padding: 12px 15px; margin-top: 10px; border-radius: 4px; }
     .alerta { background: #fff3cd; border-left: 5px solid #ffc107; padding: 12px; margin-top: 15px; border-radius: 4px; }
     #estado { margin-top: 18px; font-weight: bold; color: #444; }
@@ -39,9 +41,9 @@
   <div class="card">
     <div class="header-flex">
       <h2>Buscador y Unificador Local - Vouchers 2026</h2>
-      <span class="badge-version">v3.1 Ajuste Exacto</span>
+      <span class="badge-version">v3.2 Descarga e Impresión</span>
     </div>
-    <p>Busca por Nombre o NIT, filtra por meses y une las hojas de continuación en una sola página sin cortar cifras.</p>
+    <p>Busca por Nombre o NIT, filtra por meses, descarga o imprime directamente en una sola hoja por voucher.</p>
     
     <label class="titulo-campo">1. Selecciona la carpeta "14-12-2026-VOUCHER":</label>
     <input type="file" id="carpetaInput" webkitdirectory directory multiple>
@@ -98,17 +100,22 @@
     <div class="botones">
       <button class="btn-principal" onclick="iniciarBusqueda()">🔍 Buscar en los Vouchers</button>
       <button id="btnDescargar" class="btn-descargar" onclick="descargarUnificado()">📥 Descargar PDF Unificado</button>
+      <button id="btnImprimir" class="btn-imprimir" onclick="imprimirUnificado()">🖨️ Imprimir PDF Unificado</button>
     </div>
 
     <div id="estado"></div>
     <div id="resultados"></div>
   </div>
 
+  <!-- Marco invisible para lanzar la impresión directa del PDF -->
+  <iframe id="frameImpresion" style="display:none;"></iframe>
+
   <script>
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
     let coincidenciasGlobales = [];
     let etiquetaArchivoGlobal = "";
+    let urlBlobAnterior = null;
     const TODOS_LOS_MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 
     function marcarTodosMeses(estadoCheck) {
@@ -132,7 +139,6 @@
       return mesesSeleccionados.length === 12;
     }
 
-    // Mide las coordenadas Y exactas donde empieza y termina el contenido útil de una página
     function medirLimitesVerticales(items, pageHeight, ignorarEncabezado) {
       let maxY = 0;
       let minY = pageHeight;
@@ -142,12 +148,11 @@
         const txt = normalizarTexto(item.str);
         if (!txt) continue;
         
-        // Si es la página 2, ignoramos las 2 líneas del encabezado repetido ("gobierno de la republica", "institucion :")
         if (ignorarEncabezado && (txt.includes("gobierno de la republica") || txt.includes("institucion :"))) {
           continue;
         }
 
-        const y = item.transform[5]; // Coordenada Y en puntos PDF (0 es abajo)
+        const y = item.transform[5];
         const altoTexto = item.height || 12;
         if (y + altoTexto > maxY) maxY = y + altoTexto;
         if (y < minY) minY = y;
@@ -159,8 +164,8 @@
       }
 
       return {
-        top: Math.min(pageHeight, maxY + 14),   // 14 puntos de margen arriba para no cortar números
-        bottom: Math.max(0, minY - 14)          // 14 puntos de margen abajo para no cortar la última línea
+        top: Math.min(pageHeight, maxY + 14),
+        bottom: Math.max(0, minY - 14)
       };
     }
 
@@ -181,9 +186,11 @@
       const estado = document.getElementById('estado');
       const resultadosDiv = document.getElementById('resultados');
       const btnDescargar = document.getElementById('btnDescargar');
+      const btnImprimir = document.getElementById('btnImprimir');
 
       resultadosDiv.innerHTML = '';
       btnDescargar.style.display = 'none';
+      btnImprimir.style.display = 'none';
       coincidenciasGlobales = [];
 
       if (!todosLosPdf.length) {
@@ -256,7 +263,7 @@
                   const limitesCont = medirLimitesVerticales(
                     datosPaginas[siguienteIdx].items, 
                     datosPaginas[siguienteIdx].height, 
-                    true // Ignora encabezado institucional para medir solo desde el primer dato real
+                    true
                   );
                   continuaciones.push({
                     numPag: siguienteIdx + 1,
@@ -299,98 +306,99 @@
 
       if (coincidenciasGlobales.length > 0) {
         btnDescargar.style.display = 'inline-block';
+        btnImprimir.style.display = 'inline-block';
       } else if (totalCaracteres === 0) {
         resultadosDiv.innerHTML = `<div class="alerta"><strong>Nota:</strong> No se detectó texto seleccionable en estos PDF. Es probable que sean documentos escaneados como imagen.</div>`;
       }
     }
 
-    async function descargarUnificado() {
-      const estado = document.getElementById('estado');
+    // Construye el Blob del PDF unificado para reutilizarlo tanto al descargar como al imprimir
+    async function construirBlobPdfUnificado() {
       const modo = document.querySelector('input[name="modoUnion"]:checked').value;
-      
-      if (!coincidenciasGlobales.length) return;
+      const { PDFDocument } = PDFLib;
+      const pdfFinal = await PDFDocument.create();
 
-      try {
-        estado.textContent = '⏳ Generando y compactando PDF... por favor espera.';
-        const { PDFDocument } = PDFLib;
-        const pdfFinal = await PDFDocument.create();
+      for (let i = 0; i < coincidenciasGlobales.length; i++) {
+        const item = coincidenciasGlobales[i];
+        const arrayBuffer = await item.archivo.arrayBuffer();
+        const pdfOrigen = await PDFDocument.load(arrayBuffer);
 
-        for (let i = 0; i < coincidenciasGlobales.length; i++) {
-          const item = coincidenciasGlobales[i];
-          const arrayBuffer = await item.archivo.arrayBuffer();
-          const pdfOrigen = await PDFDocument.load(arrayBuffer);
+        if (modo === 'archivos_completos') {
+          const paginasCopiadas = await pdfFinal.copyPages(pdfOrigen, pdfOrigen.getPageIndices());
+          paginasCopiadas.forEach(pag => pdfFinal.addPage(pag));
+          continue;
+        }
 
-          if (modo === 'archivos_completos') {
-            const paginasCopiadas = await pdfFinal.copyPages(pdfOrigen, pdfOrigen.getPageIndices());
+        for (const grupo of item.grupos) {
+          if (modo === 'solo_paginas' || grupo.continuaciones.length === 0) {
+            const todasPags = [grupo.principal, ...grupo.continuaciones.map(c => c.numPag)].map(n => n - 1);
+            const paginasCopiadas = await pdfFinal.copyPages(pdfOrigen, todasPags);
             paginasCopiadas.forEach(pag => pdfFinal.addPage(pag));
-            continue;
-          }
+          } else {
+            const pagPrincipalOrig = pdfOrigen.getPage(grupo.principal - 1);
+            const { width, height } = pagPrincipalOrig.getSize();
+            
+            const altoMain = grupo.limitesMain.top - grupo.limitesMain.bottom;
+            let altoTotalCont = 0;
+            for (const cont of grupo.continuaciones) {
+              altoTotalCont += (cont.limites.top - cont.limites.bottom);
+            }
 
-          for (const grupo of item.grupos) {
-            if (modo === 'solo_paginas' || grupo.continuaciones.length === 0) {
-              const todasPags = [grupo.principal, ...grupo.continuaciones.map(c => c.numPag)].map(n => n - 1);
-              const paginasCopiadas = await pdfFinal.copyPages(pdfOrigen, todasPags);
-              paginasCopiadas.forEach(pag => pdfFinal.addPage(pag));
-            } else {
-              // MODO COMPACTAR EN 1 SOLA PÁGINA CON MEDICIÓN DINÁMICA
-              const pagPrincipalOrig = pdfOrigen.getPage(grupo.principal - 1);
-              const { width, height } = pagPrincipalOrig.getSize();
-              
-              // Calculamos el alto real usado en página 1 + páginas de continuación
-              const altoMain = grupo.limitesMain.top - grupo.limitesMain.bottom;
-              let altoTotalCont = 0;
-              for (const cont of grupo.continuaciones) {
-                altoTotalCont += (cont.limites.top - cont.limites.bottom);
-              }
+            const altoCombinado = altoMain + altoTotalCont + 20;
+            const espacioDisponible = height - 30;
+            const escala = Math.min(1.0, espacioDisponible / altoCombinado);
 
-              const altoCombinado = altoMain + altoTotalCont + 20;
-              const espacioDisponible = height - 30; // Deja 15pt de margen arriba y abajo
-              const escala = Math.min(1.0, espacioDisponible / altoCombinado);
+            const nuevaPagina = pdfFinal.addPage([width, height]);
+            const xCentrado = (width * (1 - escala)) / 2;
+            let cursorY = height - 15;
 
-              const nuevaPagina = pdfFinal.addPage([width, height]);
-              const xCentrado = (width * (1 - escala)) / 2;
-              let cursorY = height - 15; // Empezamos arriba con 15pt de margen
+            const embPrincipal = await pdfFinal.embedPage(pagPrincipalOrig, {
+              left: 0,
+              right: width,
+              bottom: grupo.limitesMain.bottom,
+              top: grupo.limitesMain.top
+            });
+            const dimsMain = embPrincipal.scale(escala);
+            cursorY -= dimsMain.height;
+            nuevaPagina.drawPage(embPrincipal, {
+              x: xCentrado,
+              y: cursorY,
+              width: dimsMain.width,
+              height: dimsMain.height
+            });
 
-              // 1. Dibujar el bloque útil de la página 1
-              const embPrincipal = await pdfFinal.embedPage(pagPrincipalOrig, {
+            for (const cont of grupo.continuaciones) {
+              const pagContOrig = pdfOrigen.getPage(cont.numPag - 1);
+              const embCont = await pdfFinal.embedPage(pagContOrig, {
                 left: 0,
                 right: width,
-                bottom: grupo.limitesMain.bottom,
-                top: grupo.limitesMain.top
+                bottom: cont.limites.bottom,
+                top: cont.limites.top
               });
-              const dimsMain = embPrincipal.scale(escala);
-              cursorY -= dimsMain.height;
-              nuevaPagina.drawPage(embPrincipal, {
+              const dimsCont = embCont.scale(escala);
+              cursorY -= (dimsCont.height + 4);
+              nuevaPagina.drawPage(embCont, {
                 x: xCentrado,
                 y: cursorY,
-                width: dimsMain.width,
-                height: dimsMain.height
+                width: dimsCont.width,
+                height: dimsCont.height
               });
-
-              // 2. Dibujar justo debajo el bloque exacto de cada página de continuación
-              for (const cont of grupo.continuaciones) {
-                const pagContOrig = pdfOrigen.getPage(cont.numPag - 1);
-                const embCont = await pdfFinal.embedPage(pagContOrig, {
-                  left: 0,
-                  right: width,
-                  bottom: cont.limites.bottom,
-                  top: cont.limites.top
-                });
-                const dimsCont = embCont.scale(escala);
-                cursorY -= (dimsCont.height + 4);
-                nuevaPagina.drawPage(embCont, {
-                  x: xCentrado,
-                  y: cursorY,
-                  width: dimsCont.width,
-                  height: dimsCont.height
-                });
-              }
             }
           }
         }
+      }
 
-        const pdfBytes = await pdfFinal.save();
-        const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+      const pdfBytes = await pdfFinal.save();
+      return new Blob([pdfBytes], { type: 'application/pdf' });
+    }
+
+    async function descargarUnificado() {
+      const estado = document.getElementById('estado');
+      if (!coincidenciasGlobales.length) return;
+
+      try {
+        estado.textContent = '⏳ Generando archivo PDF para descarga...';
+        const blob = await construirBlobPdfUnificado();
         const url = URL.createObjectURL(blob);
 
         const enlace = document.createElement('a');
@@ -402,10 +410,44 @@
         document.body.removeChild(enlace);
         URL.revokeObjectURL(url);
 
-        estado.textContent = `🎉 ¡Listo! Se descargó VOUCHERS_${nombreLimpio}_2026.pdf completo en una sola hoja por voucher.`;
+        estado.textContent = `🎉 ¡Listo! Se descargó VOUCHERS_${nombreLimpio}_2026.pdf en tu carpeta de Descargas.`;
       } catch (err) {
         console.error(err);
-        estado.textContent = `❌ Error al unificar los PDF: ${err.message}`;
+        estado.textContent = `❌ Error al generar el PDF: ${err.message}`;
+      }
+    }
+
+    async function imprimirUnificado() {
+      const estado = document.getElementById('estado');
+      if (!coincidenciasGlobales.length) return;
+
+      try {
+        estado.textContent = '⏳ Preparando vista de impresión...';
+        const blob = await construirBlobPdfUnificado();
+        
+        if (urlBlobAnterior) {
+          URL.revokeObjectURL(urlBlobAnterior);
+        }
+        urlBlobAnterior = URL.createObjectURL(blob);
+
+        const frame = document.getElementById('frameImpresion');
+        frame.onload = function() {
+          setTimeout(() => {
+            try {
+              frame.contentWindow.focus();
+              frame.contentWindow.print();
+              estado.textContent = '🖨️ Ventana de impresión abierta.';
+            } catch (e) {
+              // Respaldo si el navegador bloquea la impresión desde iframe
+              window.open(urlBlobAnterior, '_blank');
+              estado.textContent = '📄 PDF abierto en una nueva pestaña; presiona Ctrl + P para imprimir.';
+            }
+          }, 300);
+        };
+        frame.src = urlBlobAnterior;
+      } catch (err) {
+        console.error(err);
+        estado.textContent = `❌ Error al preparar la impresión: ${err.message}`;
       }
     }
   </script>
