@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <title>Buscador y Unificador de Vouchers RRHH-2026 (v2)</title>
+  <title>Buscador y Unificador de Vouchers RRHH-2026 (v3)</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <style>
@@ -10,7 +10,7 @@
     .card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
     .header-flex { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
     h2 { margin: 0; color: #0b57d0; }
-    .badge-version { background: #e8f0fe; color: #0b57d0; padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: bold; }
+    .badge-version { background: #e6f4ea; color: #137333; padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: bold; }
     label.titulo-campo { display: block; margin-top: 16px; font-weight: 600; }
     .fila-campos { display: flex; gap: 15px; flex-wrap: wrap; }
     .campo-grupo { flex: 1; min-width: 240px; }
@@ -24,7 +24,7 @@
     .mes-item { display: flex; align-items: center; gap: 6px; font-size: 14px; cursor: pointer; user-select: none; background: white; padding: 6px 8px; border-radius: 5px; border: 1px solid #e0e0e0; }
     .mes-item:hover { border-color: #0b57d0; }
 
-    .opciones { margin-top: 15px; background: #f8f9fa; padding: 10px 14px; border-radius: 6px; border: 1px solid #e0e0e0; }
+    .opciones { margin-top: 15px; background: #f8f9fa; padding: 12px 14px; border-radius: 6px; border: 1px solid #e0e0e0; }
     .botones { display: flex; gap: 12px; margin-top: 18px; flex-wrap: wrap; }
     button.btn-principal { background: #0b57d0; color: white; border: none; padding: 12px 22px; border-radius: 6px; cursor: pointer; font-size: 15px; font-weight: 600; }
     button.btn-principal:hover { background: #0842a0; }
@@ -39,9 +39,9 @@
   <div class="card">
     <div class="header-flex">
       <h2>Buscador y Unificador Local - Vouchers 2026</h2>
-      <span class="badge-version">v2.0 Multi-página</span>
+      <span class="badge-version">v3.0 Fusión en 1 Hoja</span>
     </div>
-    <p>Filtra por meses, busca por Nombre o NIT y descarga un único PDF unificado (incluye hojas de continuación).</p>
+    <p>Busca por Nombre o NIT, filtra por meses y une las hojas de continuación en una sola página por voucher.</p>
     
     <label class="titulo-campo">1. Selecciona la carpeta "14-12-2026-VOUCHER":</label>
     <input type="file" id="carpetaInput" webkitdirectory directory multiple>
@@ -49,11 +49,11 @@
     <div class="fila-campos">
       <div class="campo-grupo">
         <label class="titulo-campo">2. Nombre completo o apellido (opcional):</label>
-        <input type="text" id="busquedaInput" placeholder="Ej. Gladys Celia Alejandra" onkeydown="if(event.key==='Enter') iniciarBusqueda()">
+        <input type="text" id="busquedaInput" placeholder="Ej. Julio Guillermo Melgar" onkeydown="if(event.key==='Enter') iniciarBusqueda()">
       </div>
       <div class="campo-grupo">
         <label class="titulo-campo">3. NIT (opcional, con o sin guion):</label>
-        <input type="text" id="nitInput" placeholder="Ej. 43388086" onkeydown="if(event.key==='Enter') iniciarBusqueda()">
+        <input type="text" id="nitInput" placeholder="Ej. 30642892" onkeydown="if(event.key==='Enter') iniciarBusqueda()">
       </div>
     </div>
 
@@ -82,12 +82,16 @@
     
     <div class="opciones">
       <label style="margin:0; font-weight: normal; cursor: pointer; display: block;">
-        <input type="radio" name="modoUnion" value="solo_paginas" checked> 
-        <strong>Extraer solo las páginas</strong> del empleado (incluye hoja 2 de totales si existe)
+        <input type="radio" name="modoUnion" value="fusionar_en_una" checked> 
+        <strong>Compactar en 1 sola página por voucher</strong> (pega los totales de la hoja 2 abajo de los bonos)
       </label>
-      <label style="margin:6px 0 0 0; font-weight: normal; cursor: pointer; display: block;">
+      <label style="margin:8px 0 0 0; font-weight: normal; cursor: pointer; display: block;">
+        <input type="radio" name="modoUnion" value="solo_paginas"> 
+        Extraer las páginas encontradas tal como vienen (hojas separadas)
+      </label>
+      <label style="margin:8px 0 0 0; font-weight: normal; cursor: pointer; display: block;">
         <input type="radio" name="modoUnion" value="archivos_completos"> 
-        Unir los <strong>archivos PDF completos</strong> donde haya coincidencia
+        Unir los archivos PDF completos donde haya coincidencia
       </label>
     </div>
 
@@ -195,7 +199,8 @@
             textosPaginas.push(textoCrudo);
           }
 
-          let paginasSet = new Set();
+          // Agrupa cada coincidencia como { principal: numPag, continuaciones: [numPag2, ...] }
+          let gruposVoucher = [];
 
           for (let idx = 0; idx < textosPaginas.length; idx++) {
             const textoActual = textosPaginas[idx];
@@ -203,32 +208,34 @@
             const coincideNit = !terminoNit || normalizarNit(textoActual).includes(terminoNit);
 
             if (coincideNombre && coincideNit) {
-              paginasSet.add(idx + 1);
-
-              // Avanzamos a las páginas siguientes mientras NO inicien un nuevo empleado
+              let continuaciones = [];
               let siguienteIdx = idx + 1;
               while (siguienteIdx < textosPaginas.length) {
                 const textoSigNorm = normalizarTexto(textosPaginas[siguienteIdx]);
-                // Todo voucher nuevo en MSPAS tiene la palabra "empleado" y "partida"; una hoja de continuación no las tiene
                 const esOtroEmpleado = textoSigNorm.includes("empleado") && textoSigNorm.includes("partida");
                 
                 if (!esOtroEmpleado && textoSigNorm.length > 0) {
-                  paginasSet.add(siguienteIdx + 1);
+                  continuaciones.push(siguienteIdx + 1);
                   siguienteIdx++;
                 } else {
                   break;
                 }
               }
+              gruposVoucher.push({ principal: idx + 1, continuaciones: continuaciones });
             }
           }
 
-          const paginas = Array.from(paginasSet).sort((a, b) => a - b);
+          if (gruposVoucher.length > 0) {
+            coincidenciasGlobales.push({ archivo: archivos[i], grupos: gruposVoucher });
+            const listaPags = gruposVoucher.map(g => 
+              g.continuaciones.length > 0 
+                ? `${g.principal} (+ continuación pág. ${g.continuaciones.join(', ')})` 
+                : `${g.principal}`
+            ).join(' | ');
 
-          if (paginas.length > 0) {
-            coincidenciasGlobales.push({ archivo: archivos[i], paginas: paginas });
             const div = document.createElement('div');
             div.className = 'resultado';
-            div.innerHTML = `<strong>📄 ${archivos[i].name}</strong><br>Páginas extraídas: <strong>${paginas.join(', ')}</strong>`;
+            div.innerHTML = `<strong>📄 ${archivos[i].name}</strong><br>Páginas detectadas: <strong>${listaPags}</strong>`;
             resultadosDiv.appendChild(div);
           }
         } catch (err) {
@@ -253,7 +260,7 @@
       if (!coincidenciasGlobales.length) return;
 
       try {
-        estado.textContent = '⏳ Generando y unificando PDF... por favor espera.';
+        estado.textContent = '⏳ Generando y compactando PDF... por favor espera.';
         const { PDFDocument } = PDFLib;
         const pdfFinal = await PDFDocument.create();
 
@@ -262,12 +269,56 @@
           const arrayBuffer = await item.archivo.arrayBuffer();
           const pdfOrigen = await PDFDocument.load(arrayBuffer);
 
-          const indicesACopiar = (modo === 'solo_paginas')
-            ? item.paginas.map(numPag => numPag - 1)
-            : pdfOrigen.getPageIndices();
+          if (modo === 'archivos_completos') {
+            const paginasCopiadas = await pdfFinal.copyPages(pdfOrigen, pdfOrigen.getPageIndices());
+            paginasCopiadas.forEach(pag => pdfFinal.addPage(pag));
+            continue;
+          }
 
-          const paginasCopiadas = await pdfFinal.copyPages(pdfOrigen, indicesACopiar);
-          paginasCopiadas.forEach(pag => pdfFinal.addPage(pag));
+          for (const grupo of item.grupos) {
+            if (modo === 'solo_paginas' || grupo.continuaciones.length === 0) {
+              // Copia las páginas sin fusionar
+              const todasPags = [grupo.principal, ...grupo.continuaciones].map(n => n - 1);
+              const paginasCopiadas = await pdfFinal.copyPages(pdfOrigen, todasPags);
+              paginasCopiadas.forEach(pag => pdfFinal.addPage(pag));
+            } else {
+              // MODO COMPACTAR EN 1 SOLA PÁGINA:
+              // Toma la página principal y dibuja abajo el bloque de totales de la página siguiente
+              const pagPrincipalOrig = pdfOrigen.getPage(grupo.principal - 1);
+              const { width, height } = pagPrincipalOrig.getSize();
+              
+              const nuevaPagina = pdfFinal.addPage([width, height]);
+              const embPrincipal = await pdfFinal.embedPage(pagPrincipalOrig);
+              
+              // Escala ligeramente la hoja principal al 88% arriba para dejar espacio limpio abajo
+              const escalaMain = 0.88;
+              const yMain = height * (1 - escalaMain);
+              nuevaPagina.drawPage(embPrincipal, {
+                x: (width * (1 - escalaMain)) / 2,
+                y: yMain,
+                width: width * escalaMain,
+                height: height * escalaMain,
+              });
+
+              // Recorta la franja donde vienen el encabezado repetido y los totales (Devengado, Total, Líquido)
+              // En coordenadas PDF, y=0 es abajo y y=height es arriba
+              const pagContOrig = pdfOrigen.getPage(grupo.continuaciones[0] - 1);
+              const embCont = await pdfFinal.embedPage(pagContOrig, {
+                left: 0,
+                right: width,
+                bottom: height * 0.72, // Desde 72% hacia arriba (captura los totales sin el espacio blanco inferior)
+                top: height * 0.90     // Omite el encabezado institucional repetido
+              });
+
+              const dimsRecorte = embCont.scale(escalaMain);
+              nuevaPagina.drawPage(embCont, {
+                x: (width * (1 - escalaMain)) / 2,
+                y: yMain - dimsRecorte.height + 15, // Lo coloca justo debajo del último bono
+                width: dimsRecorte.width,
+                height: dimsRecorte.height,
+              });
+            }
+          }
         }
 
         const pdfBytes = await pdfFinal.save();
@@ -283,7 +334,7 @@
         document.body.removeChild(enlace);
         URL.revokeObjectURL(url);
 
-        estado.textContent = `🎉 ¡Listo! Se descargó VOUCHERS_${nombreLimpio}_2026.pdf en tu carpeta de Descargas.`;
+        estado.textContent = `🎉 ¡Listo! Se descargó VOUCHERS_${nombreLimpio}_2026.pdf compactado en una hoja por voucher.`;
       } catch (err) {
         console.error(err);
         estado.textContent = `❌ Error al unificar los PDF: ${err.message}`;
