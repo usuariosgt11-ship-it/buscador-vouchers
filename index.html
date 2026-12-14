@@ -3,9 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <title>Buscador y Unificador de Vouchers RRHH-2026</title>
-  <!-- Librería para leer texto de PDF -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-  <!-- Librería para extraer páginas y unir PDFs localmente -->
   <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <style>
     body { font-family: 'Segoe UI', sans-serif; max-width: 850px; margin: 30px auto; padding: 0 20px; background: #f0f2f5; color: #1c1e21; }
@@ -16,7 +14,6 @@
     .campo-grupo { flex: 1; min-width: 240px; }
     input[type="text"], input[type="file"] { width: 100%; padding: 10px; margin-top: 6px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; font-size: 15px; }
     
-    /* Estilos para la selección de meses */
     .caja-meses { margin-top: 8px; background: #f8f9fa; padding: 12px 15px; border-radius: 8px; border: 1px solid #dadce0; }
     .acciones-meses { display: flex; gap: 10px; margin-bottom: 10px; align-items: center; }
     .btn-mini { background: #e8eaed; color: #3c4043; border: none; padding: 4px 10px; border-radius: 4px; font-size: 12px; cursor: pointer; font-weight: 600; }
@@ -39,7 +36,7 @@
 <body>
   <div class="card">
     <h2>Buscador y Unificador Local - Vouchers 2026</h2>
-    <p>Filtra por meses, busca por Nombre o NIT y descarga un único PDF unificado sin salir de tu computadora.</p>
+    <p>Filtra por meses, busca por Nombre o NIT y descarga un único PDF unificado (incluye hojas de continuación).</p>
     
     <label class="titulo-campo">1. Selecciona la carpeta "14-12-2026-VOUCHER":</label>
     <input type="file" id="carpetaInput" webkitdirectory directory multiple>
@@ -47,11 +44,11 @@
     <div class="fila-campos">
       <div class="campo-grupo">
         <label class="titulo-campo">2. Nombre completo o apellido (opcional):</label>
-        <input type="text" id="busquedaInput" placeholder="Ej. Juan Carlos López" onkeydown="if(event.key==='Enter') iniciarBusqueda()">
+        <input type="text" id="busquedaInput" placeholder="Ej. Julio Guillermo Melgar" onkeydown="if(event.key==='Enter') iniciarBusqueda()">
       </div>
       <div class="campo-grupo">
         <label class="titulo-campo">3. NIT (opcional, con o sin guion):</label>
-        <input type="text" id="nitInput" placeholder="Ej. 1234567-8 o 12345678" onkeydown="if(event.key==='Enter') iniciarBusqueda()">
+        <input type="text" id="nitInput" placeholder="Ej. 30642892" onkeydown="if(event.key==='Enter') iniciarBusqueda()">
       </div>
     </div>
 
@@ -81,7 +78,7 @@
     <div class="opciones">
       <label style="margin:0; font-weight: normal; cursor: pointer; display: block;">
         <input type="radio" name="modoUnion" value="solo_paginas" checked> 
-        <strong>Extraer solo las páginas</strong> donde aparece la persona (Recomendado para vouchers)
+        <strong>Extraer solo las páginas</strong> donde aparece la persona y su hoja de totales (Recomendado)
       </label>
       <label style="margin:6px 0 0 0; font-weight: normal; cursor: pointer; display: block;">
         <input type="radio" name="modoUnion" value="archivos_completos"> 
@@ -117,16 +114,12 @@
       return str.replace(/[-\s.]/g, "").toLowerCase().trim();
     }
 
-    // Verifica si el nombre del archivo PDF pertenece a los meses seleccionados
     function archivoCoincideConMes(nombreArchivo, mesesSeleccionados) {
       const nombreNorm = normalizarTexto(nombreArchivo);
-      // Detecta si el archivo tiene algún nombre de mes en su título
       const mesDetectado = TODOS_LOS_MESES.find(m => nombreNorm.includes(m));
-      
       if (mesDetectado) {
         return mesesSeleccionados.includes(mesDetectado);
       }
-      // Si un archivo no tuviera el nombre del mes escrito, lo incluye si están marcados todos
       return mesesSeleccionados.length === 12;
     }
 
@@ -167,7 +160,6 @@
         return;
       }
 
-      // Filtra los PDF según los meses elegidos
       const archivos = todosLosPdf.filter(f => archivoCoincideConMes(f.name, mesesSeleccionados));
 
       if (!archivos.length) {
@@ -188,21 +180,42 @@
         try {
           const arrayBuffer = await archivos[i].arrayBuffer();
           const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-          let paginas = [];
-
+          
+          // Extraemos el texto de todas las páginas primero para poder mirar la página siguiente
+          let textosPaginas = [];
           for (let p = 1; p <= pdf.numPages; p++) {
             const page = await pdf.getPage(p);
             const textContent = await page.getTextContent();
             const textoCrudo = textContent.items.map(item => item.str).join(' ');
             totalCaracteres += textoCrudo.trim().length;
+            textosPaginas.push(textoCrudo);
+          }
 
-            const coincideNombre = !terminoNombre || normalizarTexto(textoCrudo).includes(terminoNombre);
-            const coincideNit = !terminoNit || normalizarNit(textoCrudo).includes(terminoNit);
+          let paginasSet = new Set();
+
+          for (let idx = 0; idx < textosPaginas.length; idx++) {
+            const textoActual = textosPaginas[idx];
+            const coincideNombre = !terminoNombre || normalizarTexto(textoActual).includes(terminoNombre);
+            const coincideNit = !terminoNit || normalizarNit(textoActual).includes(terminoNit);
 
             if (coincideNombre && coincideNit) {
-              paginas.push(p);
+              const numPagActual = idx + 1;
+              paginasSet.add(numPagActual);
+
+              // Verificar si la página siguiente es continuación de este voucher (sin nuevo encabezado de EMPLEADO)
+              if (idx + 1 < textosPaginas.length) {
+                const textoSiguienteNorm = normalizarTexto(textosPaginas[idx + 1]);
+                const esNuevoEmpleado = textoSiguienteNorm.includes("empleado:");
+                const tieneTotales = textoSiguienteNorm.includes("liquido") || textoSiguienteNorm.includes("devengado");
+
+                if (!esNuevoEmpleado && tieneTotales) {
+                  paginasSet.add(numPagActual + 1);
+                }
+              }
             }
           }
+
+          const paginas = Array.from(paginasSet).sort((a, b) => a - b);
 
           if (paginas.length > 0) {
             coincidenciasGlobales.push({ archivo: archivos[i], paginas: paginas });
