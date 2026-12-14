@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Buscador y Unificador de Vouchers RRHH-2026</title>
+  <!-- Librería para leer texto de PDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- Librería para extraer páginas y unir PDFs localmente -->
+  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <style>
+    body { font-family: 'Segoe UI', sans-serif; max-width: 850px; margin: 30px auto; padding: 0 20px; background: #f0f2f5; color: #1c1e21; }
+    .card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+    h2 { margin-top: 0; color: #0b57d0; }
+    label.titulo-campo { display: block; margin-top: 16px; font-weight: 600; }
+    .fila-campos { display: flex; gap: 15px; flex-wrap: wrap; }
+    .campo-grupo { flex: 1; min-width: 240px; }
+    input[type="text"], input[type="file"] { width: 100%; padding: 10px; margin-top: 6px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; font-size: 15px; }
+    
+    /* Estilos para la selección de meses */
+    .caja-meses { margin-top: 8px; background: #f8f9fa; padding: 12px 15px; border-radius: 8px; border: 1px solid #dadce0; }
+    .acciones-meses { display: flex; gap: 10px; margin-bottom: 10px; align-items: center; }
+    .btn-mini { background: #e8eaed; color: #3c4043; border: none; padding: 4px 10px; border-radius: 4px; font-size: 12px; cursor: pointer; font-weight: 600; }
+    .btn-mini:hover { background: #dadce0; }
+    .grid-meses { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+    .mes-item { display: flex; align-items: center; gap: 6px; font-size: 14px; cursor: pointer; user-select: none; background: white; padding: 6px 8px; border-radius: 5px; border: 1px solid #e0e0e0; }
+    .mes-item:hover { border-color: #0b57d0; }
+
+    .opciones { margin-top: 15px; background: #f8f9fa; padding: 10px 14px; border-radius: 6px; border: 1px solid #e0e0e0; }
+    .botones { display: flex; gap: 12px; margin-top: 18px; flex-wrap: wrap; }
+    button.btn-principal { background: #0b57d0; color: white; border: none; padding: 12px 22px; border-radius: 6px; cursor: pointer; font-size: 15px; font-weight: 600; }
+    button.btn-principal:hover { background: #0842a0; }
+    button.btn-descargar { background: #137333; color: white; border: none; padding: 12px 22px; border-radius: 6px; cursor: pointer; font-size: 15px; font-weight: 600; display: none; }
+    button.btn-descargar:hover { background: #0d5224; }
+    .resultado { background: #eef6ff; border-left: 5px solid #0b57d0; padding: 12px 15px; margin-top: 10px; border-radius: 4px; }
+    .alerta { background: #fff3cd; border-left: 5px solid #ffc107; padding: 12px; margin-top: 15px; border-radius: 4px; }
+    #estado { margin-top: 18px; font-weight: bold; color: #444; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Buscador y Unificador Local - Vouchers 2026</h2>
+    <p>Filtra por meses, busca por Nombre o NIT y descarga un único PDF unificado sin salir de tu computadora.</p>
+    
+    <label class="titulo-campo">1. Selecciona la carpeta "14-12-2026-VOUCHER":</label>
+    <input type="file" id="carpetaInput" webkitdirectory directory multiple>
+    
+    <div class="fila-campos">
+      <div class="campo-grupo">
+        <label class="titulo-campo">2. Nombre completo o apellido (opcional):</label>
+        <input type="text" id="busquedaInput" placeholder="Ej. Juan Carlos López" onkeydown="if(event.key==='Enter') iniciarBusqueda()">
+      </div>
+      <div class="campo-grupo">
+        <label class="titulo-campo">3. NIT (opcional, con o sin guion):</label>
+        <input type="text" id="nitInput" placeholder="Ej. 1234567-8 o 12345678" onkeydown="if(event.key==='Enter') iniciarBusqueda()">
+      </div>
+    </div>
+
+    <label class="titulo-campo">4. Meses a incluir en la búsqueda:</label>
+    <div class="caja-meses">
+      <div class="acciones-meses">
+        <span style="font-size: 13px; color: #555;">Selección rápida:</span>
+        <button type="button" class="btn-mini" onclick="marcarTodosMeses(true)">Marcar todos</button>
+        <button type="button" class="btn-mini" onclick="marcarTodosMeses(false)">Desmarcar todos</button>
+      </div>
+      <div class="grid-meses" id="gridMeses">
+        <label class="mes-item"><input type="checkbox" name="mesFiltro" value="enero" checked> Enero</label>
+        <label class="mes-item"><input type="checkbox" name="mesFiltro" value="febrero" checked> Febrero</label>
+        <label class="mes-item"><input type="checkbox" name="mesFiltro" value="marzo" checked> Marzo</label>
+        <label class="mes-item"><input type="checkbox" name="mesFiltro" value="abril" checked> Abril</label>
+        <label class="mes-item"><input type="checkbox" name="mesFiltro" value="mayo" checked> Mayo</label>
+        <label class="mes-item"><input type="checkbox" name="mesFiltro" value="junio" checked> Junio</label>
+        <label class="mes-item"><input type="checkbox" name="mesFiltro" value="julio" checked> Julio</label>
+        <label class="mes-item"><input type="checkbox" name="mesFiltro" value="agosto" checked> Agosto</label>
+        <label class="mes-item"><input type="checkbox" name="mesFiltro" value="septiembre" checked> Septiembre</label>
+        <label class="mes-item"><input type="checkbox" name="mesFiltro" value="octubre" checked> Octubre</label>
+        <label class="mes-item"><input type="checkbox" name="mesFiltro" value="noviembre" checked> Noviembre</label>
+        <label class="mes-item"><input type="checkbox" name="mesFiltro" value="diciembre" checked> Diciembre</label>
+      </div>
+    </div>
+    
+    <div class="opciones">
+      <label style="margin:0; font-weight: normal; cursor: pointer; display: block;">
+        <input type="radio" name="modoUnion" value="solo_paginas" checked> 
+        <strong>Extraer solo las páginas</strong> donde aparece la persona (Recomendado para vouchers)
+      </label>
+      <label style="margin:6px 0 0 0; font-weight: normal; cursor: pointer; display: block;">
+        <input type="radio" name="modoUnion" value="archivos_completos"> 
+        Unir los <strong>archivos PDF completos</strong> donde haya coincidencia
+      </label>
+    </div>
+
+    <div class="botones">
+      <button class="btn-principal" onclick="iniciarBusqueda()">🔍 Buscar en los Vouchers</button>
+      <button id="btnDescargar" class="btn-descargar" onclick="descargarUnificado()">📥 Descargar PDF Unificado</button>
+    </div>
+
+    <div id="estado"></div>
+    <div id="resultados"></div>
+  </div>
+
+  <script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    let coincidenciasGlobales = [];
+    let etiquetaArchivoGlobal = "";
+    const TODOS_LOS_MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+
+    function marcarTodosMeses(estadoCheck) {
+      document.querySelectorAll('input[name="mesFiltro"]').forEach(cb => cb.checked = estadoCheck);
+    }
+
+    function normalizarTexto(str) {
+      return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+    }
+
+    function normalizarNit(str) {
+      return str.replace(/[-\s.]/g, "").toLowerCase().trim();
+    }
+
+    // Verifica si el nombre del archivo PDF pertenece a los meses seleccionados
+    function archivoCoincideConMes(nombreArchivo, mesesSeleccionados) {
+      const nombreNorm = normalizarTexto(nombreArchivo);
+      // Detecta si el archivo tiene algún nombre de mes en su título
+      const mesDetectado = TODOS_LOS_MESES.find(m => nombreNorm.includes(m));
+      
+      if (mesDetectado) {
+        return mesesSeleccionados.includes(mesDetectado);
+      }
+      // Si un archivo no tuviera el nombre del mes escrito, lo incluye si están marcados todos
+      return mesesSeleccionados.length === 12;
+    }
+
+    async function iniciarBusqueda() {
+      const todosLosPdf = Array.from(document.getElementById('carpetaInput').files)
+                               .filter(f => f.name.toLowerCase().endsWith('.pdf'))
+                               .sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true}));
+      
+      const mesesSeleccionados = Array.from(document.querySelectorAll('input[name="mesFiltro"]:checked'))
+                                      .map(cb => cb.value);
+
+      const rawNombre = document.getElementById('busquedaInput').value.trim();
+      const rawNit = document.getElementById('nitInput').value.trim();
+      
+      const terminoNombre = normalizarTexto(rawNombre);
+      const terminoNit = normalizarNit(rawNit);
+
+      const estado = document.getElementById('estado');
+      const resultadosDiv = document.getElementById('resultados');
+      const btnDescargar = document.getElementById('btnDescargar');
+
+      resultadosDiv.innerHTML = '';
+      btnDescargar.style.display = 'none';
+      coincidenciasGlobales = [];
+
+      if (!todosLosPdf.length) {
+        estado.textContent = '⚠️ Primero selecciona la carpeta con los PDF.';
+        return;
+      }
+
+      if (!mesesSeleccionados.length) {
+        estado.textContent = '⚠️ Selecciona al menos un mes para buscar.';
+        return;
+      }
+
+      if (!terminoNombre && !terminoNit) {
+        estado.textContent = '⚠️ Escribe al menos un Nombre o un NIT para buscar.';
+        return;
+      }
+
+      // Filtra los PDF según los meses elegidos
+      const archivos = todosLosPdf.filter(f => archivoCoincideConMes(f.name, mesesSeleccionados));
+
+      if (!archivos.length) {
+        estado.textContent = '⚠️ No hay archivos PDF en la carpeta que correspondan a los meses seleccionados.';
+        return;
+      }
+
+      if (rawNombre && rawNit) {
+        etiquetaArchivoGlobal = `${rawNombre}_NIT_${rawNit}`;
+      } else {
+        etiquetaArchivoGlobal = rawNombre || `NIT_${rawNit}`;
+      }
+
+      let totalCaracteres = 0;
+
+      for (let i = 0; i < archivos.length; i++) {
+        estado.textContent = `Revisando (${i + 1}/${archivos.length}): ${archivos[i].name}...`;
+        try {
+          const arrayBuffer = await archivos[i].arrayBuffer();
+          const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+          let paginas = [];
+
+          for (let p = 1; p <= pdf.numPages; p++) {
+            const page = await pdf.getPage(p);
+            const textContent = await page.getTextContent();
+            const textoCrudo = textContent.items.map(item => item.str).join(' ');
+            totalCaracteres += textoCrudo.trim().length;
+
+            const coincideNombre = !terminoNombre || normalizarTexto(textoCrudo).includes(terminoNombre);
+            const coincideNit = !terminoNit || normalizarNit(textoCrudo).includes(terminoNit);
+
+            if (coincideNombre && coincideNit) {
+              paginas.push(p);
+            }
+          }
+
+          if (paginas.length > 0) {
+            coincidenciasGlobales.push({ archivo: archivos[i], paginas: paginas });
+            const div = document.createElement('div');
+            div.className = 'resultado';
+            div.innerHTML = `<strong>📄 ${archivos[i].name}</strong><br>Coincidencia en página(s): <strong>${paginas.join(', ')}</strong>`;
+            resultadosDiv.appendChild(div);
+          }
+        } catch (err) {
+          console.error('Error leyendo', archivos[i].name, err);
+        }
+      }
+
+      const criterioTexto = [rawNombre, rawNit ? `NIT: ${rawNit}` : ''].filter(Boolean).join(' | ');
+      estado.textContent = `✅ Búsqueda terminada (${criterioTexto}): encontrado en ${coincidenciasGlobales.length} de ${archivos.length} archivos filtrados.`;
+
+      if (coincidenciasGlobales.length > 0) {
+        btnDescargar.style.display = 'inline-block';
+      } else if (totalCaracteres === 0) {
+        resultadosDiv.innerHTML = `<div class="alerta"><strong>Nota:</strong> No se detectó texto seleccionable en estos PDF. Es probable que sean documentos escaneados como imagen.</div>`;
+      }
+    }
+
+    async function descargarUnificado() {
+      const estado = document.getElementById('estado');
+      const modo = document.querySelector('input[name="modoUnion"]:checked').value;
+      
+      if (!coincidenciasGlobales.length) return;
+
+      try {
+        estado.textContent = '⏳ Generando y unificando PDF... por favor espera.';
+        const { PDFDocument } = PDFLib;
+        const pdfFinal = await PDFDocument.create();
+
+        for (let i = 0; i < coincidenciasGlobales.length; i++) {
+          const item = coincidenciasGlobales[i];
+          const arrayBuffer = await item.archivo.arrayBuffer();
+          const pdfOrigen = await PDFDocument.load(arrayBuffer);
+
+          const indicesACopiar = (modo === 'solo_paginas')
+            ? item.paginas.map(numPag => numPag - 1)
+            : pdfOrigen.getPageIndices();
+
+          const paginasCopiadas = await pdfFinal.copyPages(pdfOrigen, indicesACopiar);
+          paginasCopiadas.forEach(pag => pdfFinal.addPage(pag));
+        }
+
+        const pdfBytes = await pdfFinal.save();
+        const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+        const url = URL.createObjectURL(blob);
+
+        const enlace = document.createElement('a');
+        enlace.href = url;
+        const nombreLimpio = etiquetaArchivoGlobal.replace(/[^a-zA-Z0-9áéíóúÁÉÍÓÚñÑ_-]/g, "_").replace(/_+/g, "_");
+        enlace.download = `VOUCHERS_${nombreLimpio}_2026.pdf`;
+        document.body.appendChild(enlace);
+        enlace.click();
+        document.body.removeChild(enlace);
+        URL.revokeObjectURL(url);
+
+        estado.textContent = `🎉 ¡Listo! Se descargó VOUCHERS_${nombreLimpio}_2026.pdf en tu carpeta de Descargas.`;
+      } catch (err) {
+        console.error(err);
+        estado.textContent = `❌ Error al unificar los PDF: ${err.message}`;
+      }
+    }
+  </script>
+</body>
+</html>
