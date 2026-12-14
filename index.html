@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <title>Buscador, Ficha y Unificador - Vouchers RRHH-2026 (v4.1)</title>
+  <title>Buscador, Ficha y Unificador - Vouchers RRHH-2026 (v4.2)</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <style>
@@ -63,7 +63,7 @@
   <div class="card">
     <div class="header-flex">
       <h2>Buscador y Unificador Local - Vouchers 2026</h2>
-      <span class="badge-version">v4.1 Ficha Inteligente</span>
+      <span class="badge-version">v4.2 Lectura por Filas</span>
     </div>
     <p>Visualiza la ficha de datos del empleado, filtra por meses, previsualiza, descarga o imprime sus vouchers.</p>
     
@@ -77,7 +77,7 @@
       </div>
       <div class="campo-grupo">
         <label class="titulo-campo">3. NIT (opcional, con o sin guion):</label>
-        <input type="text" id="nitInput" placeholder="Ej. 48117331" onkeydown="if(event.key==='Enter') iniciarBusqueda()">
+        <input type="text" id="nitInput" placeholder="Ej. 39017192" onkeydown="if(event.key==='Enter') iniciarBusqueda()">
       </div>
     </div>
 
@@ -207,55 +207,104 @@
       return mesesSeleccionados.length === 12;
     }
 
-    // Reconstruye el texto ordenando los ítems por su coordenada Y (arriba a abajo) y X (izquierda a derecha)
-    function reconstruirTextoOrdenado(items) {
-      const ordenados = [...items].sort((a, b) => {
+    // Agrupa los ítems de PDF.js en líneas visuales reales (ordenadas de arriba abajo y de izquierda a derecha)
+    function obtenerLineasVisuales(items) {
+      const sorted = [...items].sort((a, b) => {
         const yDiff = b.transform[5] - a.transform[5];
-        if (Math.abs(yDiff) > 4) return yDiff; // Misma línea visual (tolerancia de 4pt)
-        return a.transform[4] - b.transform[4]; // De izquierda a derecha
+        if (Math.abs(yDiff) > 5) return yDiff;
+        return a.transform[4] - b.transform[4];
       });
-      return ordenados.map(i => i.str).join(' ').replace(/\s+/g, ' ');
+
+      let lineas = [];
+      let lineaActual = [];
+      let yRef = null;
+
+      for (const item of sorted) {
+        if (!item.str.trim()) continue;
+        const y = item.transform[5];
+        if (yRef === null || Math.abs(yRef - y) <= 5) {
+          lineaActual.push(item.str.trim());
+          if (yRef === null) yRef = y;
+        } else {
+          lineas.push(lineaActual.join(' ').replace(/\s+/g, ' '));
+          lineaActual = [item.str.trim()];
+          yRef = y;
+        }
+      }
+      if (lineaActual.length > 0) {
+        lineas.push(lineaActual.join(' ').replace(/\s+/g, ' '));
+      }
+      return lineas;
     }
 
-    function extraerFichaDatos(itemsOrdenadosTexto, nombreArchivo, nitBuscado) {
-      const limpio = itemsOrdenadosTexto;
+    function extraerFichaDatos(lineas, nombreArchivo, nitBuscado) {
+      let codigo = 'No detectado';
+      let nombre = 'No detectado';
+      let nit = nitBuscado || 'No detectado';
+      let partida = 'No detectado';
+      let puesto = '';
+      let especialidad = '';
+      let seccion = 'No detectado';
+      let cuenta = 'No detectado';
+      let liquido = 'Ver en documento';
+      let totales = '';
 
-      // 1. Código de empleado (empieza con 990...) + Nombre completo en mayúsculas justo después
-      const matchCodNombre = limpio.match(/\b(990\d{5,8})\s+([A-ZÁÉÍÓÚÑ\s]{5,60}?)(?=\s+(?:NIT|PARTIDA|PUESTO|1113|30\d|4\d|2\d|1\d|\d{6,9})\b)/);
-      
-      // 2. NIT del empleado (ignoramos el 2318024 que es el NIT del Ministerio de Salud)
-      const todosLosNits = [...limpio.matchAll(/NIT\s*:\s*([0-9A-Za-z-]+)/gi)].map(m => m[1]);
-      let nitEmpleado = todosLosNits.find(n => n.replace(/-/g, '') !== '2318024');
-      if (!nitEmpleado && nitBuscado) nitEmpleado = nitBuscado;
+      for (const linea of lineas) {
+        // Fila EMPLEADO: 9901546631 NOMBRE COMPLETO NIT: 39017192
+        if (/^EMPLEADO\s*:/i.test(linea) || /\bEMPLEADO\s*:/i.test(linea)) {
+          const m = linea.match(/EMPLEADO\s*:\s*(\d+)\s+(.+?)(?=\s+NIT\s*:|$)/i);
+          if (m) {
+            codigo = m[1].trim();
+            nombre = m[2].trim();
+          }
+          const mNit = linea.match(/NIT\s*:\s*([0-9A-Za-z-]+)/i);
+          if (mNit) nit = mNit[1].trim();
+        }
 
-      // 3. Partida presupuestaria (ej. 11130009-210-00-0701-0000-32-12-00-000-001-000-011-00153)
-      const matchPartida = limpio.match(/\b(1113\d{4}(?:-\d+){8,14})\b/);
+        // Fila PARTIDA: 11130009-...
+        if (/PARTIDA\s*:/i.test(linea)) {
+          const m = linea.match(/PARTIDA\s*:\s*([0-9-]+)/i);
+          if (m) partida = m[1].trim();
+        }
 
-      // 4. Puesto oficial y especialidad
-      const matchPuesto = limpio.match(/PUESTO OFICIAL\s*:?\s*\d*\s*([A-ZÁÉÍÓÚÑ0-9\s]+?)(?=\s+(?:C[ÓO]D|ESPECIALIDAD|SECCION|\d{3})\b)/i);
-      const matchEsp = limpio.match(/ESPECIALIDAD\s*:?\s*\d*\s*([A-ZÁÉÍÓÚÑ0-9\s]+?)(?=\s+(?:SECCION|CUENTA|32)\b)/i);
+        // Fila PUESTO OFICIAL: 3516 TRABAJADOR ESPECIALIZADO III
+        if (/PUESTO OFICIAL\s*:/i.test(linea)) {
+          const m = linea.match(/PUESTO OFICIAL\s*:\s*\d*\s*(.+)$/i);
+          if (m) puesto = m[1].trim();
+        }
 
-      // 5. Sección (ej. AREA DE SALUD DE SOLOLA) y Cuenta Bancaria (10 dígitos ej. 3022021539)
-      const matchSeccion = limpio.match(/SECCION\s*:?\s*\d*\s*([A-ZÁÉÍÓÚÑ\s]+?)(?=\s+(?:CUENTA|BANCO|\d{10})\b)/i);
-      const matchCuenta = limpio.match(/\b(\d{10})\b/);
+        // Fila ESPECIALIDAD: ENFERMERIA AUXILIAR
+        if (/ESPECIALIDAD\s*:/i.test(linea)) {
+          const m = linea.match(/ESPECIALIDAD\s*:\s*\d*\s*(.+)$/i);
+          if (m) especialidad = m[1].trim();
+        }
 
-      // 6. Líquido y totales
-      const matchLiquido = limpio.match(/Liquido\s*:?\s*([\d,]+\.\d{2})/i);
-      const matchTotal = limpio.match(/Total\s*:?\s*([\d,]+\.\d{2})\s+([\d,]+\.\d{2})/i);
+        // Fila SECCION: 32 AREA DE SALUD DE SOLOLA
+        if (/SECCION\s*:/i.test(linea)) {
+          const m = linea.match(/SECCION\s*:\s*\d*\s*(.+)$/i);
+          if (m) seccion = m[1].trim();
+        }
 
-      return {
-        archivo: nombreArchivo,
-        codigo: matchCodNombre ? matchCodNombre[1].trim() : 'No detectado',
-        nombre: matchCodNombre ? matchCodNombre[2].trim() : 'No detectado',
-        nit: nitEmpleado || 'No detectado',
-        partida: matchPartida ? matchPartida[1].trim() : 'No detectado',
-        puesto: matchPuesto ? matchPuesto[1].trim() : '',
-        especialidad: matchEsp ? matchEsp[1].trim() : '',
-        seccion: matchSeccion ? matchSeccion[1].trim() : 'No detectado',
-        cuenta: matchCuenta ? matchCuenta[1].trim() : 'No detectado',
-        liquido: matchLiquido ? `Q ${matchLiquido[1]}` : 'Ver en documento',
-        totales: matchTotal ? `(Ingresos: Q ${matchTotal[1]} | Desc: Q ${matchTotal[2]})` : ''
-      };
+        // Fila CUENTA/BANCO: 3022021539 BANCO DE DESARROLLO...
+        if (/CUENTA\/BANCO\s*:/i.test(linea)) {
+          const m = linea.match(/CUENTA\/BANCO\s*:\s*(\d+)/i);
+          if (m) cuenta = m[1].trim();
+        }
+
+        // Fila Total : 6,470.42 892.05
+        if (/Total\s*:/i.test(linea)) {
+          const m = linea.match(/Total\s*:\s*([\d,]+\.\d{2})\s+([\d,]+\.\d{2})/i);
+          if (m) totales = `(Ingresos: Q ${m[1]} | Desc: Q ${m[2]})`;
+        }
+
+        // Fila Liquido : 5,578.37
+        if (/Liquido\s*:/i.test(linea)) {
+          const m = linea.match(/Liquido\s*:\s*([\d,]+\.\d{2})/i);
+          if (m) liquido = `Q ${m[1]}`;
+        }
+      }
+
+      return { archivo: nombreArchivo, codigo, nombre, nit, partida, puesto, especialidad, seccion, cuenta, liquido, totales };
     }
 
     function mostrarFichaEnPantalla(datos) {
@@ -373,10 +422,12 @@
             const page = await pdf.getPage(p);
             const viewport = page.getViewport({ scale: 1.0 });
             const textContent = await page.getTextContent();
-            const textoOrdenado = reconstruirTextoOrdenado(textContent.items);
-            totalCaracteres += textoOrdenado.trim().length;
+            const lineas = obtenerLineasVisuales(textContent.items);
+            const textoPlano = lineas.join(' ');
+            totalCaracteres += textoPlano.trim().length;
             datosPaginas.push({
-              texto: textoOrdenado,
+              texto: textoPlano,
+              lineas: lineas,
               items: textContent.items,
               height: viewport.height
             });
@@ -392,7 +443,7 @@
             if (coincideNombre && coincideNit) {
               const limitesMain = medirLimitesVerticales(datosPaginas[idx].items, datosPaginas[idx].height, false);
               let continuaciones = [];
-              let textoAcumuladoEmpleado = textoActual;
+              let lineasAcumuladas = [...datosPaginas[idx].lineas];
               let siguienteIdx = idx + 1;
 
               while (siguienteIdx < datosPaginas.length) {
@@ -409,14 +460,14 @@
                     numPag: siguienteIdx + 1,
                     limites: limitesCont
                   });
-                  textoAcumuladoEmpleado += " " + datosPaginas[siguienteIdx].texto;
+                  lineasAcumuladas.push(...datosPaginas[siguienteIdx].lineas);
                   siguienteIdx++;
                 } else {
                   break;
                 }
               }
 
-              ultimaFichaDetectada = extraerFichaDatos(textoAcumuladoEmpleado, archivos[i].name, rawNit);
+              ultimaFichaDetectada = extraerFichaDatos(lineasAcumuladas, archivos[i].name, rawNit);
 
               gruposVoucher.push({
                 principal: idx + 1,
