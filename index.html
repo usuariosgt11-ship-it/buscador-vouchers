@@ -2,13 +2,15 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <title>Buscador y Unificador de Vouchers RRHH-2026</title>
+  <title>Buscador y Unificador de Vouchers RRHH-2026 (v2)</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <style>
     body { font-family: 'Segoe UI', sans-serif; max-width: 850px; margin: 30px auto; padding: 0 20px; background: #f0f2f5; color: #1c1e21; }
     .card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
-    h2 { margin-top: 0; color: #0b57d0; }
+    .header-flex { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    h2 { margin: 0; color: #0b57d0; }
+    .badge-version { background: #e8f0fe; color: #0b57d0; padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: bold; }
     label.titulo-campo { display: block; margin-top: 16px; font-weight: 600; }
     .fila-campos { display: flex; gap: 15px; flex-wrap: wrap; }
     .campo-grupo { flex: 1; min-width: 240px; }
@@ -35,7 +37,10 @@
 </head>
 <body>
   <div class="card">
-    <h2>Buscador y Unificador Local - Vouchers 2026</h2>
+    <div class="header-flex">
+      <h2>Buscador y Unificador Local - Vouchers 2026</h2>
+      <span class="badge-version">v2.0 Multi-página</span>
+    </div>
     <p>Filtra por meses, busca por Nombre o NIT y descarga un único PDF unificado (incluye hojas de continuación).</p>
     
     <label class="titulo-campo">1. Selecciona la carpeta "14-12-2026-VOUCHER":</label>
@@ -44,11 +49,11 @@
     <div class="fila-campos">
       <div class="campo-grupo">
         <label class="titulo-campo">2. Nombre completo o apellido (opcional):</label>
-        <input type="text" id="busquedaInput" placeholder="Ej. Julio Guillermo Melgar" onkeydown="if(event.key==='Enter') iniciarBusqueda()">
+        <input type="text" id="busquedaInput" placeholder="Ej. Gladys Celia Alejandra" onkeydown="if(event.key==='Enter') iniciarBusqueda()">
       </div>
       <div class="campo-grupo">
         <label class="titulo-campo">3. NIT (opcional, con o sin guion):</label>
-        <input type="text" id="nitInput" placeholder="Ej. 30642892" onkeydown="if(event.key==='Enter') iniciarBusqueda()">
+        <input type="text" id="nitInput" placeholder="Ej. 43388086" onkeydown="if(event.key==='Enter') iniciarBusqueda()">
       </div>
     </div>
 
@@ -78,7 +83,7 @@
     <div class="opciones">
       <label style="margin:0; font-weight: normal; cursor: pointer; display: block;">
         <input type="radio" name="modoUnion" value="solo_paginas" checked> 
-        <strong>Extraer solo las páginas</strong> donde aparece la persona y su hoja de totales (Recomendado)
+        <strong>Extraer solo las páginas</strong> del empleado (incluye hoja 2 de totales si existe)
       </label>
       <label style="margin:6px 0 0 0; font-weight: normal; cursor: pointer; display: block;">
         <input type="radio" name="modoUnion" value="archivos_completos"> 
@@ -181,7 +186,6 @@
           const arrayBuffer = await archivos[i].arrayBuffer();
           const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
           
-          // Extraemos el texto de todas las páginas primero para poder mirar la página siguiente
           let textosPaginas = [];
           for (let p = 1; p <= pdf.numPages; p++) {
             const page = await pdf.getPage(p);
@@ -199,17 +203,20 @@
             const coincideNit = !terminoNit || normalizarNit(textoActual).includes(terminoNit);
 
             if (coincideNombre && coincideNit) {
-              const numPagActual = idx + 1;
-              paginasSet.add(numPagActual);
+              paginasSet.add(idx + 1);
 
-              // Verificar si la página siguiente es continuación de este voucher (sin nuevo encabezado de EMPLEADO)
-              if (idx + 1 < textosPaginas.length) {
-                const textoSiguienteNorm = normalizarTexto(textosPaginas[idx + 1]);
-                const esNuevoEmpleado = textoSiguienteNorm.includes("empleado:");
-                const tieneTotales = textoSiguienteNorm.includes("liquido") || textoSiguienteNorm.includes("devengado");
-
-                if (!esNuevoEmpleado && tieneTotales) {
-                  paginasSet.add(numPagActual + 1);
+              // Avanzamos a las páginas siguientes mientras NO inicien un nuevo empleado
+              let siguienteIdx = idx + 1;
+              while (siguienteIdx < textosPaginas.length) {
+                const textoSigNorm = normalizarTexto(textosPaginas[siguienteIdx]);
+                // Todo voucher nuevo en MSPAS tiene la palabra "empleado" y "partida"; una hoja de continuación no las tiene
+                const esOtroEmpleado = textoSigNorm.includes("empleado") && textoSigNorm.includes("partida");
+                
+                if (!esOtroEmpleado && textoSigNorm.length > 0) {
+                  paginasSet.add(siguienteIdx + 1);
+                  siguienteIdx++;
+                } else {
+                  break;
                 }
               }
             }
@@ -221,7 +228,7 @@
             coincidenciasGlobales.push({ archivo: archivos[i], paginas: paginas });
             const div = document.createElement('div');
             div.className = 'resultado';
-            div.innerHTML = `<strong>📄 ${archivos[i].name}</strong><br>Coincidencia en página(s): <strong>${paginas.join(', ')}</strong>`;
+            div.innerHTML = `<strong>📄 ${archivos[i].name}</strong><br>Páginas extraídas: <strong>${paginas.join(', ')}</strong>`;
             resultadosDiv.appendChild(div);
           }
         } catch (err) {
