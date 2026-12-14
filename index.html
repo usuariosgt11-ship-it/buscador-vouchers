@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <title>Buscador, Ficha y Unificador - Vouchers RRHH-2026 (v4.0)</title>
+  <title>Buscador, Ficha y Unificador - Vouchers RRHH-2026 (v4.1)</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <style>
@@ -63,7 +63,7 @@
   <div class="card">
     <div class="header-flex">
       <h2>Buscador y Unificador Local - Vouchers 2026</h2>
-      <span class="badge-version">v4.0 Ficha de Datos + Visor</span>
+      <span class="badge-version">v4.1 Ficha Inteligente</span>
     </div>
     <p>Visualiza la ficha de datos del empleado, filtra por meses, previsualiza, descarga o imprime sus vouchers.</p>
     
@@ -77,7 +77,7 @@
       </div>
       <div class="campo-grupo">
         <label class="titulo-campo">3. NIT (opcional, con o sin guion):</label>
-        <input type="text" id="nitInput" placeholder="Ej. 30642892" onkeydown="if(event.key==='Enter') iniciarBusqueda()">
+        <input type="text" id="nitInput" placeholder="Ej. 48117331" onkeydown="if(event.key==='Enter') iniciarBusqueda()">
       </div>
     </div>
 
@@ -207,25 +207,47 @@
       return mesesSeleccionados.length === 12;
     }
 
-    // Extrae los datos estructurados del texto del voucher MSPAS
-    function extraerFichaDatos(textoCompleto, nombreArchivo) {
-      const limpio = textoCompleto.replace(/\s+/g, ' ');
+    // Reconstruye el texto ordenando los ítems por su coordenada Y (arriba a abajo) y X (izquierda a derecha)
+    function reconstruirTextoOrdenado(items) {
+      const ordenados = [...items].sort((a, b) => {
+        const yDiff = b.transform[5] - a.transform[5];
+        if (Math.abs(yDiff) > 4) return yDiff; // Misma línea visual (tolerancia de 4pt)
+        return a.transform[4] - b.transform[4]; // De izquierda a derecha
+      });
+      return ordenados.map(i => i.str).join(' ').replace(/\s+/g, ' ');
+    }
 
-      const matchEmpleado = limpio.match(/EMPLEADO\s*:\s*(\d+)\s+([A-ZÁÉÍÓÚÑ\s]+?)(?=\s+NIT\s*:|\s+PARTIDA\s*:)/i);
-      const matchNit = limpio.match(/NIT\s*:\s*([0-9A-Za-z-]+)/i);
-      const matchPartida = limpio.match(/PARTIDA\s*:\s*([0-9-]+)/i);
-      const matchPuesto = limpio.match(/PUESTO OFICIAL\s*:\s*\d+\s+([A-ZÁÉÍÓÚÑ0-9\s]+?)(?=\s+C[ÓO]D\.|\s+138|\s+ESPECIALIDAD)/i);
-      const matchEsp = limpio.match(/ESPECIALIDAD\s*:\s*([A-ZÁÉÍÓÚÑ0-9\s]+?)(?=\s+SECCION\s*:)/i);
-      const matchSeccion = limpio.match(/SECCION\s*:\s*\d+\s+([A-ZÁÉÍÓÚÑ0-9\s]+?)(?=\s+CUENTA\/BANCO\s*:)/i);
-      const matchCuenta = limpio.match(/CUENTA\/BANCO\s*:\s*(\d+)/i);
-      const matchLiquido = limpio.match(/Liquido\s*:\s*([\d,]+\.\d{2})/i);
-      const matchTotal = limpio.match(/Total\s*:\s*([\d,]+\.\d{2})\s+([\d,]+\.\d{2})/i);
+    function extraerFichaDatos(itemsOrdenadosTexto, nombreArchivo, nitBuscado) {
+      const limpio = itemsOrdenadosTexto;
+
+      // 1. Código de empleado (empieza con 990...) + Nombre completo en mayúsculas justo después
+      const matchCodNombre = limpio.match(/\b(990\d{5,8})\s+([A-ZÁÉÍÓÚÑ\s]{5,60}?)(?=\s+(?:NIT|PARTIDA|PUESTO|1113|30\d|4\d|2\d|1\d|\d{6,9})\b)/);
+      
+      // 2. NIT del empleado (ignoramos el 2318024 que es el NIT del Ministerio de Salud)
+      const todosLosNits = [...limpio.matchAll(/NIT\s*:\s*([0-9A-Za-z-]+)/gi)].map(m => m[1]);
+      let nitEmpleado = todosLosNits.find(n => n.replace(/-/g, '') !== '2318024');
+      if (!nitEmpleado && nitBuscado) nitEmpleado = nitBuscado;
+
+      // 3. Partida presupuestaria (ej. 11130009-210-00-0701-0000-32-12-00-000-001-000-011-00153)
+      const matchPartida = limpio.match(/\b(1113\d{4}(?:-\d+){8,14})\b/);
+
+      // 4. Puesto oficial y especialidad
+      const matchPuesto = limpio.match(/PUESTO OFICIAL\s*:?\s*\d*\s*([A-ZÁÉÍÓÚÑ0-9\s]+?)(?=\s+(?:C[ÓO]D|ESPECIALIDAD|SECCION|\d{3})\b)/i);
+      const matchEsp = limpio.match(/ESPECIALIDAD\s*:?\s*\d*\s*([A-ZÁÉÍÓÚÑ0-9\s]+?)(?=\s+(?:SECCION|CUENTA|32)\b)/i);
+
+      // 5. Sección (ej. AREA DE SALUD DE SOLOLA) y Cuenta Bancaria (10 dígitos ej. 3022021539)
+      const matchSeccion = limpio.match(/SECCION\s*:?\s*\d*\s*([A-ZÁÉÍÓÚÑ\s]+?)(?=\s+(?:CUENTA|BANCO|\d{10})\b)/i);
+      const matchCuenta = limpio.match(/\b(\d{10})\b/);
+
+      // 6. Líquido y totales
+      const matchLiquido = limpio.match(/Liquido\s*:?\s*([\d,]+\.\d{2})/i);
+      const matchTotal = limpio.match(/Total\s*:?\s*([\d,]+\.\d{2})\s+([\d,]+\.\d{2})/i);
 
       return {
         archivo: nombreArchivo,
-        codigo: matchEmpleado ? matchEmpleado[1].trim() : 'No detectado',
-        nombre: matchEmpleado ? matchEmpleado[2].trim() : 'No detectado',
-        nit: matchNit ? matchNit[1].trim() : 'No detectado',
+        codigo: matchCodNombre ? matchCodNombre[1].trim() : 'No detectado',
+        nombre: matchCodNombre ? matchCodNombre[2].trim() : 'No detectado',
+        nit: nitEmpleado || 'No detectado',
         partida: matchPartida ? matchPartida[1].trim() : 'No detectado',
         puesto: matchPuesto ? matchPuesto[1].trim() : '',
         especialidad: matchEsp ? matchEsp[1].trim() : '',
@@ -351,10 +373,10 @@
             const page = await pdf.getPage(p);
             const viewport = page.getViewport({ scale: 1.0 });
             const textContent = await page.getTextContent();
-            const textoCrudo = textContent.items.map(item => item.str).join(' ');
-            totalCaracteres += textoCrudo.trim().length;
+            const textoOrdenado = reconstruirTextoOrdenado(textContent.items);
+            totalCaracteres += textoOrdenado.trim().length;
             datosPaginas.push({
-              texto: textoCrudo,
+              texto: textoOrdenado,
               items: textContent.items,
               height: viewport.height
             });
@@ -394,8 +416,7 @@
                 }
               }
 
-              // Extrae los datos del empleado para mostrarlos en la ventana de información
-              ultimaFichaDetectada = extraerFichaDatos(textoAcumuladoEmpleado, archivos[i].name);
+              ultimaFichaDetectada = extraerFichaDatos(textoAcumuladoEmpleado, archivos[i].name, rawNit);
 
               gruposVoucher.push({
                 principal: idx + 1,
