@@ -2,20 +2,20 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <title>Buscador, Ficha y Unificador - Vouchers RRHH-2026 (v4.2)</title>
+  <title>Buscador Masivo e Impresión - Vouchers RRHH-2026 (v5.0)</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <style>
-    body { font-family: 'Segoe UI', sans-serif; max-width: 900px; margin: 30px auto; padding: 0 20px; background: #f0f2f5; color: #1c1e21; }
+    body { font-family: 'Segoe UI', sans-serif; max-width: 960px; margin: 25px auto; padding: 0 20px; background: #f0f2f5; color: #1c1e21; }
     .card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
     .header-flex { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
     h2 { margin: 0; color: #0b57d0; }
-    .badge-version { background: #e6f4ea; color: #137333; padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: bold; }
+    .badge-version { background: #e8f0fe; color: #0b57d0; padding: 4px 12px; border-radius: 12px; font-size: 12px; font-weight: bold; }
     label.titulo-campo { display: block; margin-top: 16px; font-weight: 600; }
-    .fila-campos { display: flex; gap: 15px; flex-wrap: wrap; }
-    .campo-grupo { flex: 1; min-width: 240px; }
-    input[type="text"], input[type="file"] { width: 100%; padding: 10px; margin-top: 6px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; font-size: 15px; }
-    
+    input[type="file"], textarea { width: 100%; padding: 10px; margin-top: 6px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; font-size: 14px; font-family: 'Segoe UI', sans-serif; }
+    textarea { min-height: 150px; resize: vertical; line-height: 1.5; }
+    .ayuda-lista { font-size: 12px; color: #5f6368; margin-top: 4px; }
+
     .caja-meses { margin-top: 8px; background: #f8f9fa; padding: 12px 15px; border-radius: 8px; border: 1px solid #dadce0; }
     .acciones-meses { display: flex; gap: 10px; margin-bottom: 10px; align-items: center; }
     .btn-mini { background: #e8eaed; color: #3c4043; border: none; padding: 4px 10px; border-radius: 4px; font-size: 12px; cursor: pointer; font-weight: 600; }
@@ -25,8 +25,9 @@
     .mes-item:hover { border-color: #0b57d0; }
 
     .opciones { margin-top: 15px; background: #f8f9fa; padding: 12px 14px; border-radius: 6px; border: 1px solid #e0e0e0; }
+    .opcion-auto { margin-top: 10px; padding: 10px 14px; background: #e6f4ea; border: 1px solid #a8dab5; border-radius: 6px; }
     .botones { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
-    button.btn-principal { background: #0b57d0; color: white; border: none; padding: 12px 20px; border-radius: 6px; cursor: pointer; font-size: 15px; font-weight: 600; }
+    button.btn-principal { background: #0b57d0; color: white; border: none; padding: 12px 22px; border-radius: 6px; cursor: pointer; font-size: 15px; font-weight: 600; }
     button.btn-principal:hover { background: #0842a0; }
     button.btn-descargar { background: #137333; color: white; border: none; padding: 12px 20px; border-radius: 6px; cursor: pointer; font-size: 15px; font-weight: 600; display: none; }
     button.btn-descargar:hover { background: #0d5224; }
@@ -35,21 +36,14 @@
     button.btn-vista { background: #673ab7; color: white; border: none; padding: 12px 20px; border-radius: 6px; cursor: pointer; font-size: 15px; font-weight: 600; display: none; }
     button.btn-vista:hover { background: #512da8; }
 
-    /* Ventana / Ficha de Datos del Empleado */
-    .ficha-empleado { display: none; margin-top: 20px; background: linear-gradient(135deg, #f8fbff 0%, #eef5ff 100%); border: 1px solid #b6d4fe; border-radius: 10px; padding: 18px 20px; box-shadow: 0 2px 6px rgba(11, 87, 208, 0.08); }
-    .ficha-titulo { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #cfe2ff; padding-bottom: 10px; margin-bottom: 14px; }
-    .ficha-titulo h3 { margin: 0; color: #0842a0; font-size: 17px; }
-    .ficha-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
-    .dato-box { background: white; padding: 10px 12px; border-radius: 6px; border: 1px solid #dce8fc; }
-    .dato-label { font-size: 11px; text-transform: uppercase; color: #5f6368; font-weight: 700; letter-spacing: 0.4px; }
-    .dato-valor { font-size: 14px; color: #1c1e21; font-weight: 600; margin-top: 3px; word-break: break-word; }
-    .dato-liquido { color: #137333; font-size: 16px; }
+    #estado { margin-top: 18px; font-weight: bold; color: #333; }
+    .resumen-tabla { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 13px; }
+    .resumen-tabla th, .resumen-tabla td { border: 1px solid #dadce0; padding: 8px 10px; text-align: left; }
+    .resumen-tabla th { background: #eef5ff; color: #0842a0; }
+    .tag-ok { background: #e6f4ea; color: #137333; padding: 2px 8px; border-radius: 10px; font-weight: 600; font-size: 12px; }
+    .tag-no { background: #fce8e6; color: #c5221f; padding: 2px 8px; border-radius: 10px; font-weight: 600; font-size: 12px; }
 
-    .resultado { background: #f8f9fa; border-left: 5px solid #0b57d0; padding: 10px 15px; margin-top: 8px; border-radius: 4px; font-size: 14px; }
-    .alerta { background: #fff3cd; border-left: 5px solid #ffc107; padding: 12px; margin-top: 15px; border-radius: 4px; }
-    #estado { margin-top: 18px; font-weight: bold; color: #444; }
-
-    /* Modal para Vista Previa del PDF */
+    /* Modal para Vista Previa */
     .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.65); z-index: 1000; justify-content: center; align-items: center; }
     .modal-contenido { background: white; width: 92%; max-width: 960px; height: 88vh; border-radius: 10px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
     .modal-header { background: #0b57d0; color: white; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; }
@@ -62,33 +56,31 @@
 <body>
   <div class="card">
     <div class="header-flex">
-      <h2>Buscador y Unificador Local - Vouchers 2026</h2>
-      <span class="badge-version">v4.2 Lectura por Filas</span>
+      <h2>Buscador Masivo e Impresión - Vouchers 2026</h2>
+      <span class="badge-version">v5.0 Lista de 50+ personas</span>
     </div>
-    <p>Visualiza la ficha de datos del empleado, filtra por meses, previsualiza, descarga o imprime sus vouchers.</p>
+    <p>Pega una lista de NITs o nombres (uno por línea), extrae todos sus vouchers en un solo PDF ordenado por persona e imprímelo de una vez.</p>
     
     <label class="titulo-campo">1. Selecciona la carpeta "14-12-2026-VOUCHER":</label>
     <input type="file" id="carpetaInput" webkitdirectory directory multiple>
     
-    <div class="fila-campos">
-      <div class="campo-grupo">
-        <label class="titulo-campo">2. Nombre completo o apellido (opcional):</label>
-        <input type="text" id="busquedaInput" placeholder="Ej. Julio Guillermo Melgar" onkeydown="if(event.key==='Enter') iniciarBusqueda()">
-      </div>
-      <div class="campo-grupo">
-        <label class="titulo-campo">3. NIT (opcional, con o sin guion):</label>
-        <input type="text" id="nitInput" placeholder="Ej. 39017192" onkeydown="if(event.key==='Enter') iniciarBusqueda()">
-      </div>
-    </div>
+    <label class="titulo-campo">2. Pega la lista de personas a buscar (1 por línea — NITs o Nombres):</label>
+    <textarea id="listaInput" placeholder="Ejemplo:
+39017192
+48117331
+30642892
+43388086
+Julio Guillermo Melgar Garcia"></textarea>
+    <div class="ayuda-lista">💡 Puedes copiar y pegar una columna completa desde Excel. Acepta mezclar NITs (con o sin guion) y nombres.</div>
 
-    <label class="titulo-campo">4. Meses a incluir en la búsqueda:</label>
+    <label class="titulo-campo">3. Meses a incluir en la búsqueda:</label>
     <div class="caja-meses">
       <div class="acciones-meses">
         <span style="font-size: 13px; color: #555;">Selección rápida:</span>
         <button type="button" class="btn-mini" onclick="marcarTodosMeses(true)">Marcar todos</button>
         <button type="button" class="btn-mini" onclick="marcarTodosMeses(false)">Desmarcar todos</button>
       </div>
-      <div class="grid-meses" id="gridMeses">
+      <div class="grid-meses">
         <label class="mes-item"><input type="checkbox" name="mesFiltro" value="enero" checked> Enero</label>
         <label class="mes-item"><input type="checkbox" name="mesFiltro" value="febrero" checked> Febrero</label>
         <label class="mes-item"><input type="checkbox" name="mesFiltro" value="marzo" checked> Marzo</label>
@@ -113,63 +105,31 @@
         <input type="radio" name="modoUnion" value="solo_paginas"> 
         Extraer las páginas encontradas tal como vienen (hojas separadas)
       </label>
-      <label style="margin:8px 0 0 0; font-weight: normal; cursor: pointer; display: block;">
-        <input type="radio" name="modoUnion" value="archivos_completos"> 
-        Unir los archivos PDF completos donde haya coincidencia
+    </div>
+
+    <div class="opcion-auto">
+      <label style="margin:0; font-weight: 600; color: #137333; cursor: pointer; display: block;">
+        <input type="checkbox" id="chkAutoImprimir" checked> 
+        🖨️ Abrir ventana de impresión automáticamente al terminar de buscar
       </label>
     </div>
 
     <div class="botones">
-      <button class="btn-principal" onclick="iniciarBusqueda()">🔍 Buscar en los Vouchers</button>
-      <button id="btnVistaPrevia" class="btn-vista" onclick="abrirVistaPrevia()">👁️ Ver PDF en Pantalla</button>
-      <button id="btnDescargar" class="btn-descargar" onclick="descargarUnificado()">📥 Descargar PDF</button>
-      <button id="btnImprimir" class="btn-imprimir" onclick="imprimirUnificado()">🖨️ Imprimir</button>
+      <button class="btn-principal" onclick="iniciarBusquedaMasiva()">🔍 Buscar e Imprimir Lista</button>
+      <button id="btnVistaPrevia" class="btn-vista" onclick="abrirVistaPrevia()">👁️ Ver PDF Completo</button>
+      <button id="btnDescargar" class="btn-descargar" onclick="descargarUnificado()">📥 Descargar PDF Unificado</button>
+      <button id="btnImprimir" class="btn-imprimir" onclick="imprimirUnificado()">🖨️ Imprimir de nuevo</button>
     </div>
 
     <div id="estado"></div>
-
-    <!-- VENTANA / FICHA DE DATOS DE LA PERSONA BUSCADA -->
-    <div id="fichaEmpleado" class="ficha-empleado">
-      <div class="ficha-titulo">
-        <h3>👤 Datos de la Persona Encontrada</h3>
-        <span id="fichaMesRef" style="font-size: 12px; color: #0842a0; font-weight: 600;"></span>
-      </div>
-      <div class="ficha-grid">
-        <div class="dato-box">
-          <div class="dato-label">Nombre del Empleado</div>
-          <div class="dato-valor" id="datoNombre">-</div>
-        </div>
-        <div class="dato-box">
-          <div class="dato-label">Código Empleado / NIT</div>
-          <div class="dato-valor" id="datoCodigoNit">-</div>
-        </div>
-        <div class="dato-box">
-          <div class="dato-label">Puesto y Especialidad</div>
-          <div class="dato-valor" id="datoPuesto">-</div>
-        </div>
-        <div class="dato-box">
-          <div class="dato-label">Partida Presupuestaria</div>
-          <div class="dato-valor" id="datoPartida">-</div>
-        </div>
-        <div class="dato-box">
-          <div class="dato-label">Sección / Cuenta Bancaria</div>
-          <div class="dato-valor" id="datoSeccionCuenta">-</div>
-        </div>
-        <div class="dato-box">
-          <div class="dato-label">Último Líquido Registrado</div>
-          <div class="dato-valor dato-liquido" id="datoLiquido">-</div>
-        </div>
-      </div>
-    </div>
-
     <div id="resultados"></div>
   </div>
 
-  <!-- Ventana Modal para Vista Previa del PDF -->
+  <!-- Modal Vista Previa -->
   <div id="modalVistaPrevia" class="modal-overlay" onclick="if(event.target===this) cerrarVistaPrevia()">
     <div class="modal-contenido">
       <div class="modal-header">
-        <h3 id="tituloModalPdf">Vista Previa del Documento Unificado</h3>
+        <h3 id="tituloModalPdf">Vista Previa del Lote de Vouchers</h3>
         <button class="btn-cerrar-modal" onclick="cerrarVistaPrevia()">✖ Cerrar</button>
       </div>
       <iframe id="visorPdfModal"></iframe>
@@ -181,9 +141,9 @@
   <script>
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
-    let coincidenciasGlobales = [];
-    let etiquetaArchivoGlobal = "";
-    let urlBlobAnterior = null;
+    let coincidenciasPorPersona = []; // Ordenado según la lista pegada
+    let urlBlobActual = null;
+    let totalPersonasBuscadas = 0;
     const TODOS_LOS_MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 
     function marcarTodosMeses(estadoCheck) {
@@ -198,27 +158,25 @@
       return str.replace(/[-\s.]/g, "").toLowerCase().trim();
     }
 
+    function esFormatoNit(texto) {
+      const limpio = texto.replace(/[-\s.]/g, "");
+      return /^\d{5,11}[kK]?$/.test(limpio);
+    }
+
     function archivoCoincideConMes(nombreArchivo, mesesSeleccionados) {
       const nombreNorm = normalizarTexto(nombreArchivo);
       const mesDetectado = TODOS_LOS_MESES.find(m => nombreNorm.includes(m));
-      if (mesDetectado) {
-        return mesesSeleccionados.includes(mesDetectado);
-      }
+      if (mesDetectado) return mesesSeleccionados.includes(mesDetectado);
       return mesesSeleccionados.length === 12;
     }
 
-    // Agrupa los ítems de PDF.js en líneas visuales reales (ordenadas de arriba abajo y de izquierda a derecha)
     function obtenerLineasVisuales(items) {
       const sorted = [...items].sort((a, b) => {
         const yDiff = b.transform[5] - a.transform[5];
         if (Math.abs(yDiff) > 5) return yDiff;
         return a.transform[4] - b.transform[4];
       });
-
-      let lineas = [];
-      let lineaActual = [];
-      let yRef = null;
-
+      let lineas = [], lineaActual = [], yRef = null;
       for (const item of sorted) {
         if (!item.str.trim()) continue;
         const y = item.transform[5];
@@ -231,188 +189,84 @@
           yRef = y;
         }
       }
-      if (lineaActual.length > 0) {
-        lineas.push(lineaActual.join(' ').replace(/\s+/g, ' '));
-      }
+      if (lineaActual.length > 0) lineas.push(lineaActual.join(' ').replace(/\s+/g, ' '));
       return lineas;
     }
 
-    function extraerFichaDatos(lineas, nombreArchivo, nitBuscado) {
-      let codigo = 'No detectado';
-      let nombre = 'No detectado';
-      let nit = nitBuscado || 'No detectado';
-      let partida = 'No detectado';
-      let puesto = '';
-      let especialidad = '';
-      let seccion = 'No detectado';
-      let cuenta = 'No detectado';
-      let liquido = 'Ver en documento';
-      let totales = '';
-
+    function extraerNombreDesdeLineas(lineas) {
       for (const linea of lineas) {
-        // Fila EMPLEADO: 9901546631 NOMBRE COMPLETO NIT: 39017192
-        if (/^EMPLEADO\s*:/i.test(linea) || /\bEMPLEADO\s*:/i.test(linea)) {
+        if (/\bEMPLEADO\s*:/i.test(linea)) {
           const m = linea.match(/EMPLEADO\s*:\s*(\d+)\s+(.+?)(?=\s+NIT\s*:|$)/i);
-          if (m) {
-            codigo = m[1].trim();
-            nombre = m[2].trim();
-          }
-          const mNit = linea.match(/NIT\s*:\s*([0-9A-Za-z-]+)/i);
-          if (mNit) nit = mNit[1].trim();
-        }
-
-        // Fila PARTIDA: 11130009-...
-        if (/PARTIDA\s*:/i.test(linea)) {
-          const m = linea.match(/PARTIDA\s*:\s*([0-9-]+)/i);
-          if (m) partida = m[1].trim();
-        }
-
-        // Fila PUESTO OFICIAL: 3516 TRABAJADOR ESPECIALIZADO III
-        if (/PUESTO OFICIAL\s*:/i.test(linea)) {
-          const m = linea.match(/PUESTO OFICIAL\s*:\s*\d*\s*(.+)$/i);
-          if (m) puesto = m[1].trim();
-        }
-
-        // Fila ESPECIALIDAD: ENFERMERIA AUXILIAR
-        if (/ESPECIALIDAD\s*:/i.test(linea)) {
-          const m = linea.match(/ESPECIALIDAD\s*:\s*\d*\s*(.+)$/i);
-          if (m) especialidad = m[1].trim();
-        }
-
-        // Fila SECCION: 32 AREA DE SALUD DE SOLOLA
-        if (/SECCION\s*:/i.test(linea)) {
-          const m = linea.match(/SECCION\s*:\s*\d*\s*(.+)$/i);
-          if (m) seccion = m[1].trim();
-        }
-
-        // Fila CUENTA/BANCO: 3022021539 BANCO DE DESARROLLO...
-        if (/CUENTA\/BANCO\s*:/i.test(linea)) {
-          const m = linea.match(/CUENTA\/BANCO\s*:\s*(\d+)/i);
-          if (m) cuenta = m[1].trim();
-        }
-
-        // Fila Total : 6,470.42 892.05
-        if (/Total\s*:/i.test(linea)) {
-          const m = linea.match(/Total\s*:\s*([\d,]+\.\d{2})\s+([\d,]+\.\d{2})/i);
-          if (m) totales = `(Ingresos: Q ${m[1]} | Desc: Q ${m[2]})`;
-        }
-
-        // Fila Liquido : 5,578.37
-        if (/Liquido\s*:/i.test(linea)) {
-          const m = linea.match(/Liquido\s*:\s*([\d,]+\.\d{2})/i);
-          if (m) liquido = `Q ${m[1]}`;
+          if (m) return m[2].trim();
         }
       }
-
-      return { archivo: nombreArchivo, codigo, nombre, nit, partida, puesto, especialidad, seccion, cuenta, liquido, totales };
-    }
-
-    function mostrarFichaEnPantalla(datos) {
-      if (!datos) return;
-      document.getElementById('fichaMesRef').textContent = `Referencia: ${datos.archivo}`;
-      document.getElementById('datoNombre').textContent = datos.nombre;
-      document.getElementById('datoCodigoNit').textContent = `Cód: ${datos.codigo}  |  NIT: ${datos.nit}`;
-      
-      const textoPuesto = [datos.puesto, datos.especialidad].filter(Boolean).join(' — ');
-      document.getElementById('datoPuesto').textContent = textoPuesto || 'No detectado';
-      document.getElementById('datoPartida').textContent = datos.partida;
-      document.getElementById('datoSeccionCuenta').textContent = `${datos.seccion} (Cta: ${datos.cuenta})`;
-      document.getElementById('datoLiquido').textContent = `${datos.liquido} ${datos.totales}`;
-      
-      document.getElementById('fichaEmpleado').style.display = 'block';
+      return "";
     }
 
     function medirLimitesVerticales(items, pageHeight, ignorarEncabezado) {
-      let maxY = 0;
-      let minY = pageHeight;
-      let encontroAlgo = false;
-
+      let maxY = 0, minY = pageHeight, encontroAlgo = false;
       for (const item of items) {
         const txt = normalizarTexto(item.str);
         if (!txt) continue;
-        
-        if (ignorarEncabezado && (txt.includes("gobierno de la republica") || txt.includes("institucion :"))) {
-          continue;
-        }
-
+        if (ignorarEncabezado && (txt.includes("gobierno de la republica") || txt.includes("institucion :"))) continue;
         const y = item.transform[5];
         const altoTexto = item.height || 12;
         if (y + altoTexto > maxY) maxY = y + altoTexto;
         if (y < minY) minY = y;
         encontroAlgo = true;
       }
-
-      if (!encontroAlgo) {
-        return { top: pageHeight * 0.92, bottom: pageHeight * 0.65 };
-      }
-
-      return {
-        top: Math.min(pageHeight, maxY + 14),
-        bottom: Math.max(0, minY - 14)
-      };
+      if (!encontroAlgo) return { top: pageHeight * 0.92, bottom: pageHeight * 0.65 };
+      return { top: Math.min(pageHeight, maxY + 14), bottom: Math.max(0, minY - 14) };
     }
 
-    async function iniciarBusqueda() {
+    async function iniciarBusquedaMasiva() {
       const todosLosPdf = Array.from(document.getElementById('carpetaInput').files)
                                .filter(f => f.name.toLowerCase().endsWith('.pdf'))
                                .sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true}));
       
-      const mesesSeleccionados = Array.from(document.querySelectorAll('input[name="mesFiltro"]:checked'))
-                                      .map(cb => cb.value);
-
-      const rawNombre = document.getElementById('busquedaInput').value.trim();
-      const rawNit = document.getElementById('nitInput').value.trim();
+      const mesesSeleccionados = Array.from(document.querySelectorAll('input[name="mesFiltro"]:checked')).map(cb => cb.value);
+      const rawLista = document.getElementById('listaInput').value
+                               .split(/\r?\n/)
+                               .map(l => l.trim())
+                               .filter(l => l.length > 0);
       
-      const terminoNombre = normalizarTexto(rawNombre);
-      const terminoNit = normalizarNit(rawNit);
+      // Eliminar duplicados manteniendo el orden
+      const terminosUnicos = [...new Set(rawLista)];
+      totalPersonasBuscadas = terminosUnicos.length;
 
       const estado = document.getElementById('estado');
       const resultadosDiv = document.getElementById('resultados');
       const btnDescargar = document.getElementById('btnDescargar');
       const btnImprimir = document.getElementById('btnImprimir');
       const btnVista = document.getElementById('btnVistaPrevia');
-      const fichaDiv = document.getElementById('fichaEmpleado');
 
       resultadosDiv.innerHTML = '';
       btnDescargar.style.display = 'none';
       btnImprimir.style.display = 'none';
       btnVista.style.display = 'none';
-      fichaDiv.style.display = 'none';
-      coincidenciasGlobales = [];
+      coincidenciasPorPersona = [];
+      if (urlBlobActual) { URL.revokeObjectURL(urlBlobActual); urlBlobActual = null; }
 
-      if (!todosLosPdf.length) {
-        estado.textContent = '⚠️ Primero selecciona la carpeta con los PDF.';
-        return;
-      }
-
-      if (!mesesSeleccionados.length) {
-        estado.textContent = '⚠️ Selecciona al menos un mes para buscar.';
-        return;
-      }
-
-      if (!terminoNombre && !terminoNit) {
-        estado.textContent = '⚠️ Escribe al menos un Nombre o un NIT para buscar.';
-        return;
-      }
+      if (!todosLosPdf.length) { estado.textContent = '⚠️ Primero selecciona la carpeta con los PDF.'; return; }
+      if (!terminosUnicos.length) { estado.textContent = '⚠️ Pega al menos un NIT o nombre en la lista.'; return; }
+      if (!mesesSeleccionados.length) { estado.textContent = '⚠️ Selecciona al menos un mes.'; return; }
 
       const archivos = todosLosPdf.filter(f => archivoCoincideConMes(f.name, mesesSeleccionados));
+      if (!archivos.length) { estado.textContent = '⚠️ No hay archivos PDF para los meses seleccionados.'; return; }
 
-      if (!archivos.length) {
-        estado.textContent = '⚠️ No hay archivos PDF en la carpeta que correspondan a los meses seleccionados.';
-        return;
-      }
+      // Prepara la estructura para cada persona de la lista
+      const personas = terminosUnicos.map(raw => ({
+        raw: raw,
+        esNit: esFormatoNit(raw),
+        terminoNit: normalizarNit(raw),
+        terminoTexto: normalizarTexto(raw),
+        nombreDetectado: "",
+        hallazgos: [] // { archivoIndex, nombreArchivo, principal, limitesMain, continuaciones }
+      }));
 
-      if (rawNombre && rawNit) {
-        etiquetaArchivoGlobal = `${rawNombre}_NIT_${rawNit}`;
-      } else {
-        etiquetaArchivoGlobal = rawNombre || `NIT_${rawNit}`;
-      }
-
-      let totalCaracteres = 0;
-      let ultimaFichaDetectada = null;
-
+      // Recorre cada PDF una sola vez para máxima velocidad
       for (let i = 0; i < archivos.length; i++) {
-        estado.textContent = `Revisando (${i + 1}/${archivos.length}): ${archivos[i].name}...`;
+        estado.textContent = `Leyendo archivo (${i + 1}/${archivos.length}): ${archivos[i].name} — buscando ${personas.length} personas...`;
         try {
           const arrayBuffer = await archivos[i].arrayBuffer();
           const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
@@ -424,185 +278,170 @@
             const textContent = await page.getTextContent();
             const lineas = obtenerLineasVisuales(textContent.items);
             const textoPlano = lineas.join(' ');
-            totalCaracteres += textoPlano.trim().length;
             datosPaginas.push({
-              texto: textoPlano,
+              textoNorm: normalizarTexto(textoPlano),
+              textoNit: normalizarNit(textoPlano),
               lineas: lineas,
               items: textContent.items,
               height: viewport.height
             });
           }
 
-          let gruposVoucher = [];
-
+          // Verifica cada página contra las 50 personas
           for (let idx = 0; idx < datosPaginas.length; idx++) {
-            const textoActual = datosPaginas[idx].texto;
-            const coincideNombre = !terminoNombre || normalizarTexto(textoActual).includes(terminoNombre);
-            const coincideNit = !terminoNit || normalizarNit(textoActual).includes(terminoNit);
+            const pag = datosPaginas[idx];
+            for (const persona of personas) {
+              const coincide = persona.esNit
+                ? pag.textoNit.includes(persona.terminoNit)
+                : pag.textoNorm.includes(persona.terminoTexto);
 
-            if (coincideNombre && coincideNit) {
-              const limitesMain = medirLimitesVerticales(datosPaginas[idx].items, datosPaginas[idx].height, false);
-              let continuaciones = [];
-              let lineasAcumuladas = [...datosPaginas[idx].lineas];
-              let siguienteIdx = idx + 1;
+              if (coincide) {
+                const limitesMain = medirLimitesVerticales(pag.items, pag.height, false);
+                let continuaciones = [];
+                let sigIdx = idx + 1;
 
-              while (siguienteIdx < datosPaginas.length) {
-                const textoSigNorm = normalizarTexto(datosPaginas[siguienteIdx].texto);
-                const esOtroEmpleado = textoSigNorm.includes("empleado") && textoSigNorm.includes("partida");
-                
-                if (!esOtroEmpleado && textoSigNorm.length > 0) {
-                  const limitesCont = medirLimitesVerticales(
-                    datosPaginas[siguienteIdx].items, 
-                    datosPaginas[siguienteIdx].height, 
-                    true
-                  );
-                  continuaciones.push({
-                    numPag: siguienteIdx + 1,
-                    limites: limitesCont
-                  });
-                  lineasAcumuladas.push(...datosPaginas[siguienteIdx].lineas);
-                  siguienteIdx++;
-                } else {
-                  break;
+                while (sigIdx < datosPaginas.length) {
+                  const sigNorm = datosPaginas[sigIdx].textoNorm;
+                  const esOtroEmpleado = sigNorm.includes("empleado") && sigNorm.includes("partida");
+                  if (!esOtroEmpleado && sigNorm.length > 0) {
+                    continuaciones.push({
+                      numPag: sigIdx + 1,
+                      limites: medirLimitesVerticales(datosPaginas[sigIdx].items, datosPaginas[sigIdx].height, true)
+                    });
+                    sigIdx++;
+                  } else {
+                    break;
+                  }
                 }
+
+                if (!persona.nombreDetectado) {
+                  persona.nombreDetectado = extraerNombreDesdeLineas(pag.lineas);
+                }
+
+                persona.hallazgos.push({
+                  archivo: archivos[i],
+                  nombreArchivo: archivos[i].name,
+                  principal: idx + 1,
+                  limitesMain: limitesMain,
+                  continuaciones: continuaciones
+                });
               }
-
-              ultimaFichaDetectada = extraerFichaDatos(lineasAcumuladas, archivos[i].name, rawNit);
-
-              gruposVoucher.push({
-                principal: idx + 1,
-                limitesMain: limitesMain,
-                continuaciones: continuaciones
-              });
             }
-          }
-
-          if (gruposVoucher.length > 0) {
-            coincidenciasGlobales.push({ archivo: archivos[i], grupos: gruposVoucher });
-            const listaPags = gruposVoucher.map(g => 
-              g.continuaciones.length > 0 
-                ? `${g.principal} (+ continuación pág. ${g.continuaciones.map(c => c.numPag).join(', ')})` 
-                : `${g.principal}`
-            ).join(' | ');
-
-            const div = document.createElement('div');
-            div.className = 'resultado';
-            div.innerHTML = `<strong>📄 ${archivos[i].name}</strong> — Páginas detectadas: <strong>${listaPags}</strong>`;
-            resultadosDiv.appendChild(div);
           }
         } catch (err) {
           console.error('Error leyendo', archivos[i].name, err);
         }
       }
 
-      const criterioTexto = [rawNombre, rawNit ? `NIT: ${rawNit}` : ''].filter(Boolean).join(' | ');
-      estado.textContent = `✅ Búsqueda terminada (${criterioTexto}): encontrado en ${coincidenciasGlobales.length} de ${archivos.length} archivos filtrados.`;
+      coincidenciasPorPersona = personas;
+      const totalEncontradas = personas.filter(p => p.hallazgos.length > 0).length;
+      const totalVouchers = personas.reduce((sum, p) => sum + p.hallazgos.length, 0);
 
-      if (coincidenciasGlobales.length > 0) {
-        mostrarFichaEnPantalla(ultimaFichaDetectada);
-        btnVista.style.display = 'inline-block';
-        btnDescargar.style.display = 'inline-block';
-        btnImprimir.style.display = 'inline-block';
-      } else if (totalCaracteres === 0) {
-        resultadosDiv.innerHTML = `<div class="alerta"><strong>Nota:</strong> No se detectó texto seleccionable en estos PDF. Es probable que sean documentos escaneados como imagen.</div>`;
+      // Genera tabla resumen en pantalla
+      let htmlTabla = `<table class="resumen-tabla">
+        <thead><tr><th>#</th><th>Búsqueda</th><th>Nombre detectado</th><th>Estado</th><th>Vouchers / Páginas</th></tr></thead><tbody>`;
+      personas.forEach((p, idx) => {
+        const estadoTag = p.hallazgos.length > 0
+          ? `<span class="tag-ok">✔ ${p.hallazgos.length} encontrado(s)</span>`
+          : `<span class="tag-no">✘ No encontrado</span>`;
+        const detalle = p.hallazgos.map(h => h.nombreArchivo.replace(/\.pdf$/i, '') + ` (p.${h.principal})`).join(', ');
+        htmlTabla += `<tr>
+          <td>${idx + 1}</td>
+          <td><strong>${p.raw}</strong></td>
+          <td>${p.nombreDetectado || '-'}</td>
+          <td>${estadoTag}</td>
+          <td>${detalle || '-'}</td>
+        </tr>`;
+      });
+      htmlTabla += `</tbody></table>`;
+      resultadosDiv.innerHTML = htmlTabla;
+
+      if (totalVouchers === 0) {
+        estado.textContent = `⚠️ Ninguna de las ${personas.length} personas apareció en los meses seleccionados.`;
+        return;
+      }
+
+      estado.textContent = `✅ Listo: se encontraron ${totalEncontradas} de ${personas.length} personas (${totalVouchers} vouchers en total).`;
+      btnVista.style.display = 'inline-block';
+      btnDescargar.style.display = 'inline-block';
+      btnImprimir.style.display = 'inline-block';
+
+      if (document.getElementById('chkAutoImprimir').checked) {
+        await imprimirUnificado();
       }
     }
 
-    async function construirBlobPdfUnificado() {
+    async function construirBlobPdfMasivo() {
+      if (urlBlobActual) return urlBlobActual;
       const modo = document.querySelector('input[name="modoUnion"]:checked').value;
       const { PDFDocument } = PDFLib;
       const pdfFinal = await PDFDocument.create();
 
-      for (let i = 0; i < coincidenciasGlobales.length; i++) {
-        const item = coincidenciasGlobales[i];
-        const arrayBuffer = await item.archivo.arrayBuffer();
-        const pdfOrigen = await PDFDocument.load(arrayBuffer);
+      // Cache de PDFs origen ya cargados en memoria para no recargar el mismo archivo 50 veces
+      const cachePdfs = new Map();
 
-        if (modo === 'archivos_completos') {
-          const paginasCopiadas = await pdfFinal.copyPages(pdfOrigen, pdfOrigen.getPageIndices());
-          paginasCopiadas.forEach(pag => pdfFinal.addPage(pag));
-          continue;
-        }
+      for (const persona of coincidenciasPorPersona) {
+        for (const h of persona.hallazgos) {
+          let pdfOrigen = cachePdfs.get(h.nombreArchivo);
+          if (!pdfOrigen) {
+            const arrayBuffer = await h.archivo.arrayBuffer();
+            pdfOrigen = await PDFDocument.load(arrayBuffer);
+            cachePdfs.set(h.nombreArchivo, pdfOrigen);
+          }
 
-        for (const grupo of item.grupos) {
-          if (modo === 'solo_paginas' || grupo.continuaciones.length === 0) {
-            const todasPags = [grupo.principal, ...grupo.continuaciones.map(c => c.numPag)].map(n => n - 1);
+          if (modo === 'solo_paginas' || h.continuaciones.length === 0) {
+            const todasPags = [h.principal, ...h.continuaciones.map(c => c.numPag)].map(n => n - 1);
             const paginasCopiadas = await pdfFinal.copyPages(pdfOrigen, todasPags);
             paginasCopiadas.forEach(pag => pdfFinal.addPage(pag));
           } else {
-            const pagPrincipalOrig = pdfOrigen.getPage(grupo.principal - 1);
+            const pagPrincipalOrig = pdfOrigen.getPage(h.principal - 1);
             const { width, height } = pagPrincipalOrig.getSize();
-            
-            const altoMain = grupo.limitesMain.top - grupo.limitesMain.bottom;
+            const altoMain = h.limitesMain.top - h.limitesMain.bottom;
             let altoTotalCont = 0;
-            for (const cont of grupo.continuaciones) {
-              altoTotalCont += (cont.limites.top - cont.limites.bottom);
-            }
+            for (const cont of h.continuaciones) altoTotalCont += (cont.limites.top - cont.limites.bottom);
 
             const altoCombinado = altoMain + altoTotalCont + 20;
-            const espacioDisponible = height - 30;
-            const escala = Math.min(1.0, espacioDisponible / altoCombinado);
-
+            const escala = Math.min(1.0, (height - 30) / altoCombinado);
             const nuevaPagina = pdfFinal.addPage([width, height]);
             const xCentrado = (width * (1 - escala)) / 2;
             let cursorY = height - 15;
 
             const embPrincipal = await pdfFinal.embedPage(pagPrincipalOrig, {
-              left: 0,
-              right: width,
-              bottom: grupo.limitesMain.bottom,
-              top: grupo.limitesMain.top
+              left: 0, right: width, bottom: h.limitesMain.bottom, top: h.limitesMain.top
             });
             const dimsMain = embPrincipal.scale(escala);
             cursorY -= dimsMain.height;
-            nuevaPagina.drawPage(embPrincipal, {
-              x: xCentrado,
-              y: cursorY,
-              width: dimsMain.width,
-              height: dimsMain.height
-            });
+            nuevaPagina.drawPage(embPrincipal, { x: xCentrado, y: cursorY, width: dimsMain.width, height: dimsMain.height });
 
-            for (const cont of grupo.continuaciones) {
+            for (const cont of h.continuaciones) {
               const pagContOrig = pdfOrigen.getPage(cont.numPag - 1);
               const embCont = await pdfFinal.embedPage(pagContOrig, {
-                left: 0,
-                right: width,
-                bottom: cont.limites.bottom,
-                top: cont.limites.top
+                left: 0, right: width, bottom: cont.limites.bottom, top: cont.limites.top
               });
               const dimsCont = embCont.scale(escala);
               cursorY -= (dimsCont.height + 4);
-              nuevaPagina.drawPage(embCont, {
-                x: xCentrado,
-                y: cursorY,
-                width: dimsCont.width,
-                height: dimsCont.height
-              });
+              nuevaPagina.drawPage(embCont, { x: xCentrado, y: cursorY, width: dimsCont.width, height: dimsCont.height });
             }
           }
         }
       }
 
       const pdfBytes = await pdfFinal.save();
-      return new Blob([pdfBytes], { type: 'application/pdf' });
+      const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+      urlBlobActual = URL.createObjectURL(blob);
+      return urlBlobActual;
     }
 
     async function abrirVistaPrevia() {
       const estado = document.getElementById('estado');
-      if (!coincidenciasGlobales.length) return;
-
       try {
-        estado.textContent = '⏳ Generando vista previa en pantalla...';
-        const blob = await construirBlobPdfUnificado();
-        if (urlBlobAnterior) URL.revokeObjectURL(urlBlobAnterior);
-        urlBlobAnterior = URL.createObjectURL(blob);
-
-        document.getElementById('tituloModalPdf').textContent = `Vista Previa: VOUCHERS_${etiquetaArchivoGlobal}_2026.pdf`;
-        document.getElementById('visorPdfModal').src = urlBlobAnterior;
+        estado.textContent = '⏳ Generando vista previa del lote...';
+        const url = await construirBlobPdfMasivo();
+        document.getElementById('tituloModalPdf').textContent = `Vista Previa: Lote de ${totalPersonasBuscadas} personas`;
+        document.getElementById('visorPdfModal').src = url;
         document.getElementById('modalVistaPrevia').style.display = 'flex';
-        estado.textContent = '👁️ Mostrando vista previa del documento unificado.';
+        estado.textContent = '👁️ Mostrando vista previa del lote completo.';
       } catch (err) {
-        console.error(err);
         estado.textContent = `❌ Error al abrir vista previa: ${err.message}`;
       }
     }
@@ -614,59 +453,42 @@
 
     async function descargarUnificado() {
       const estado = document.getElementById('estado');
-      if (!coincidenciasGlobales.length) return;
-
       try {
-        estado.textContent = '⏳ Generando archivo PDF para descarga...';
-        const blob = await construirBlobPdfUnificado();
-        const url = URL.createObjectURL(blob);
-
+        estado.textContent = '⏳ Generando PDF del lote para descarga...';
+        const url = await construirBlobPdfMasivo();
         const enlace = document.createElement('a');
         enlace.href = url;
-        const nombreLimpio = etiquetaArchivoGlobal.replace(/[^a-zA-Z0-9áéíóúÁÉÍÓÚñÑ_-]/g, "_").replace(/_+/g, "_");
-        enlace.download = `VOUCHERS_${nombreLimpio}_2026.pdf`;
+        enlace.download = `VOUCHERS_LOTE_${totalPersonasBuscadas}_PERSONAS_2026.pdf`;
         document.body.appendChild(enlace);
         enlace.click();
         document.body.removeChild(enlace);
-        URL.revokeObjectURL(url);
-
-        estado.textContent = `🎉 ¡Listo! Se descargó VOUCHERS_${nombreLimpio}_2026.pdf en tu carpeta de Descargas.`;
+        estado.textContent = `🎉 Descargado VOUCHERS_LOTE_${totalPersonasBuscadas}_PERSONAS_2026.pdf`;
       } catch (err) {
-        console.error(err);
-        estado.textContent = `❌ Error al generar el PDF: ${err.message}`;
+        estado.textContent = `❌ Error al descargar: ${err.message}`;
       }
     }
 
     async function imprimirUnificado() {
       const estado = document.getElementById('estado');
-      if (!coincidenciasGlobales.length) return;
-
       try {
-        estado.textContent = '⏳ Preparando vista de impresión...';
-        const blob = await construirBlobPdfUnificado();
-        
-        if (urlBlobAnterior) {
-          URL.revokeObjectURL(urlBlobAnterior);
-        }
-        urlBlobAnterior = URL.createObjectURL(blob);
-
+        estado.textContent = '⏳ Preparando impresión del lote completo...';
+        const url = await construirBlobPdfMasivo();
         const frame = document.getElementById('frameImpresion');
         frame.onload = function() {
           setTimeout(() => {
             try {
               frame.contentWindow.focus();
               frame.contentWindow.print();
-              estado.textContent = '🖨️ Ventana de impresión abierta.';
+              estado.textContent = '🖨️ Ventana de impresión abierta con todos los vouchers.';
             } catch (e) {
-              window.open(urlBlobAnterior, '_blank');
-              estado.textContent = '📄 PDF abierto en una nueva pestaña; presiona Ctrl + P para imprimir.';
+              window.open(url, '_blank');
+              estado.textContent = '📄 Lote abierto en una pestaña nueva; presiona Ctrl + P para imprimir.';
             }
-          }, 300);
+          }, 400);
         };
-        frame.src = urlBlobAnterior;
+        frame.src = url;
       } catch (err) {
-        console.error(err);
-        estado.textContent = `❌ Error al preparar la impresión: ${err.message}`;
+        estado.textContent = `❌ Error al imprimir: ${err.message}`;
       }
     }
   </script>
